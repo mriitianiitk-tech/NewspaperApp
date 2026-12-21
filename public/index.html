@@ -107,6 +107,15 @@
     body.zen-mode main { padding-top: calc(env(safe-area-inset-top) + 1rem); }
     body.zen-mode #zenExitPill { display: flex; }
     body.zen-mode #deckContainer { min-height: calc(100dvh - 135px); }
+
+    /* Keep category sidebar clear of top/bottom notches and hidden in Zen mode */
+    #categorySidebar {
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    body.zen-mode #btnToggleCategories {
+      display: none;
+    }
   </style>
 </head>
 <body class="bg-[#F6F4EF] text-zinc-900 dark:bg-[#0E1116] dark:text-zinc-100 min-h-screen flex flex-col font-sans antialiased">
@@ -161,18 +170,24 @@
       </div>
     </div>
 
-    <!-- Collapsible Search + Date + Category Panel -->
-    <div id="filterPanel" class="hidden max-w-3xl mx-auto px-3 sm:px-4 pb-2.5 pt-0.5 space-y-2 border-t border-zinc-200/60 dark:border-zinc-800">
-      <div class="flex items-center gap-2 pt-2">
+    <!-- Collapsible Search + Date Panel -->
+    <div id="filterPanel" class="hidden max-w-3xl mx-auto px-3 sm:px-4 pb-2.5 pt-2 border-t border-zinc-200/60 dark:border-zinc-800">
+      <div class="flex items-center gap-2">
         <div class="relative flex-1">
           <i data-lucide="search" class="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input id="searchInput" type="search" placeholder="Search headlines, papers, Hindi/English..." class="w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900/20 dark:focus:ring-amber-500/30" />
+          <input id="searchInput" type="text" inputmode="search" autocomplete="off"
+            placeholder="Search headlines, papers, Hindi/English..."
+            class="w-full pl-8 pr-8 py-1.5 text-xs sm:text-sm rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900/20 dark:focus:ring-amber-500/30" />
+          <button id="btnClearSearch" type="button" title="Clear search"
+            class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
         </div>
-        <select id="dateFilter" aria-label="Filter by date" class="py-1.5 px-2.5 text-xs sm:text-sm rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900/20 dark:focus:ring-amber-500/30">
+        <select id="dateFilter" aria-label="Filter by date"
+          class="py-1.5 px-2.5 text-xs sm:text-sm rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900/20 dark:focus:ring-amber-500/30">
           <option value="ALL">All Dates</option>
         </select>
       </div>
-      <div id="categoryChips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
     </div>
   </header>
 
@@ -218,6 +233,35 @@
     <section id="listView" class="hidden flex-1 space-y-3 pb-8"></section>
   </main>
 
+  <!-- Floating Edge Handle to Open Category Toolbar -->
+  <!-- For RIGHT side: change left-0 rounded-r-xl border-l-0 -> right-0 rounded-l-xl border-r-0 -->
+  <button id="btnToggleCategories" type="button" title="Categories (C)"
+    class="fixed left-0 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-1 py-3 px-1.5 rounded-r-xl bg-white/95 dark:bg-zinc-900/95 border border-l-0 border-zinc-200 dark:border-zinc-800 shadow-md text-zinc-700 dark:text-zinc-200 hover:px-2 transition-all">
+    <i data-lucide="tags" class="w-4 h-4"></i>
+    <span id="catEdgeDot" class="hidden w-2 h-2 rounded-full bg-amber-500"></span>
+  </button>
+
+  <!-- Category Sidebar Backdrop -->
+  <div id="categoryBackdrop" class="fixed inset-0 z-40 hidden bg-black/40 backdrop-blur-xs"></div>
+
+  <!-- Collapsible Category Sidebar -->
+  <!-- For RIGHT side: change left-0 border-r -translate-x-full -> right-0 border-l translate-x-full -->
+  <aside id="categorySidebar" aria-label="Categories"
+    class="fixed top-0 bottom-0 left-0 z-50 w-72 max-w-[82vw] bg-[#F6F4EF] dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-800 shadow-2xl transform -translate-x-full transition-transform duration-200 ease-out flex flex-col">
+    <div class="px-4 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <i data-lucide="tags" class="w-4 h-4 text-amber-600 dark:text-amber-400"></i>
+        <h2 class="text-sm font-bold">Categories</h2>
+      </div>
+      <button id="btnCloseCategories" type="button" class="p-1.5 rounded-lg hover:bg-zinc-200/70 dark:hover:bg-zinc-800 text-zinc-500">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Vertical Category List (replaces #categoryChips from the header) -->
+    <div id="categoryChips" class="p-3 overflow-y-auto flex-1 space-y-1.5"></div>
+  </aside>
+
   <!-- Full Text Reader Modal -->
   <div id="fullTextModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4">
     <div class="bg-white dark:bg-zinc-900 w-full sm:max-w-2xl max-h-[92vh] rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-zinc-200 dark:border-zinc-800">
@@ -242,7 +286,14 @@
           <p id="modalSummary" class="text-sm text-zinc-800 dark:text-zinc-200 leading-relaxed"></p>
         </div>
         <div>
-          <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">Original Full Text</div>
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Original Full Text</span>
+            <button id="btnCopyFullText" type="button"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-95 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span id="copyFullTextLabel">Copy</span>
+            </button>
+          </div>
           <div id="modalFullText" class="full-text-body text-zinc-800 dark:text-zinc-200 font-serif text-base"></div>
         </div>
       </div>
@@ -562,12 +613,15 @@
 
     function getFilteredArticles(statusFilter) {
       const q = state.searchQuery.trim().toLowerCase();
-      return state.articles.filter(a => {
+      return state.articles.filter((a) => {
         if (statusFilter && a.status !== statusFilter) return false;
         if (state.selectedCategory !== 'ALL' && a.category !== state.selectedCategory) return false;
         if (state.selectedDate !== 'ALL' && a.date !== state.selectedDate) return false;
         if (q) {
-          const hay = (a.headline + ' ' + a.summary + ' ' + a.newspaper + ' ' + a.category + ' ' + a.full_text).toLowerCase();
+          const hay = [a.headline, a.summary, a.newspaper, a.category, a.full_text]
+            .map((v) => String(v || ''))
+            .join(' ')
+            .toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -733,9 +787,20 @@
     }
 
     function renderCountsAndTabs() {
-      const pending = state.articles.filter(a => a.status === 'Pending').length;
-      const saved = state.articles.filter(a => a.status === 'Saved').length;
-      const discarded = state.articles.filter(a => a.status === 'Discarded').length;
+      const hasActiveFilter =
+        state.searchQuery.trim() !== '' ||
+        state.selectedCategory !== 'ALL' ||
+        state.selectedDate !== 'ALL';
+
+      const pending = hasActiveFilter
+        ? getFilteredArticles('Pending').length
+        : state.articles.filter((a) => a.status === 'Pending').length;
+      const saved = hasActiveFilter
+        ? getFilteredArticles('Saved').length
+        : state.articles.filter((a) => a.status === 'Saved').length;
+      const discarded = hasActiveFilter
+        ? getFilteredArticles('Discarded').length
+        : state.articles.filter((a) => a.status === 'Discarded').length;
 
       document.getElementById('badgePending').textContent = pending;
       document.getElementById('badgeSaved').textContent = saved;
@@ -771,35 +836,104 @@
       dateSelect.value = dates.includes(prevVal) ? prevVal : 'ALL';
       state.selectedDate = dateSelect.value;
 
-      // Dynamic Category chips
-      const chipsEl = document.getElementById('categoryChips');
-      const cats = getUniqueCategories();
-      const tabItems = state.articles.filter(a => a.status === state.activeTab && (state.selectedDate === 'ALL' || a.date === state.selectedDate));
+      // Dynamic Category sidebar chips
+      renderCategorySidebarChips();
 
-      const makeChip = (val, label, count) => {
+      updateFilterActiveDot();
+    }
+
+    function toggleCategorySidebar(forceOpen) {
+      const sidebar = document.getElementById('categorySidebar');
+      const backdrop = document.getElementById('categoryBackdrop');
+      if (!sidebar || !backdrop) return;
+
+      // Use 'translate-x-full' instead of '-translate-x-full' if placed on the right
+      const closedClass = '-translate-x-full';
+      const shouldOpen = typeof forceOpen === 'boolean'
+        ? forceOpen
+        : sidebar.classList.contains(closedClass);
+
+      sidebar.classList.toggle(closedClass, !shouldOpen);
+      backdrop.classList.toggle('hidden', !shouldOpen);
+    }
+
+    function renderCategorySidebarChips() {
+      const chipsEl = document.getElementById('categoryChips');
+      if (!chipsEl) return;
+
+      const cats = getUniqueCategories();
+      const tabItems = state.articles.filter(
+        (a) => a.status === state.activeTab && (state.selectedDate === 'ALL' || a.date === state.selectedDate)
+      );
+
+      const makeRow = (val, label, count) => {
         const active = state.selectedCategory === val;
-        return '<button type="button" data-cat="' + escapeHtml(val) + '" class="cat-chip shrink-0 px-3 py-1 rounded-full text-xs font-medium transition border ' + (
-          active
-            ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-amber-500 dark:text-zinc-950 dark:border-amber-500'
-            : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400'
-        ) + '">' + escapeHtml(label) + ' <span class="opacity-70 ml-0.5">(' + count + ')</span></button>';
+        return `
+          <button type="button" data-cat="${escapeHtml(val)}"
+            class="cat-chip w-full px-3 py-2 rounded-xl text-left text-xs font-semibold flex items-center justify-between gap-2 transition border ${
+              active
+                ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-amber-500 dark:text-zinc-950 dark:border-amber-500'
+                : 'bg-white dark:bg-zinc-950/60 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400'
+            }">
+            <span class="truncate">${escapeHtml(label)}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] shrink-0 ${active ? 'bg-white/20 dark:bg-black/15' : 'bg-zinc-100 dark:bg-zinc-800'}">${count}</span>
+          </button>
+        `;
       };
 
-      let html = makeChip('ALL', 'All', tabItems.length);
-      cats.forEach(c => {
-        const cnt = tabItems.filter(a => a.category === c).length;
-        html += makeChip(c, c, cnt);
+      let html = makeRow('ALL', 'All Categories', tabItems.length);
+      cats.forEach((c) => {
+        const cnt = tabItems.filter((a) => a.category === c).length;
+        html += makeRow(c, c, cnt);
       });
       chipsEl.innerHTML = html;
 
-      chipsEl.querySelectorAll('.cat-chip').forEach(btn => {
+      chipsEl.querySelectorAll('.cat-chip').forEach((btn) => {
         btn.addEventListener('click', () => {
           state.selectedCategory = btn.dataset.cat;
           renderAll();
+          toggleCategorySidebar(false);
         });
       });
 
-      updateFilterActiveDot();
+      const dot = document.getElementById('catEdgeDot');
+      if (dot) dot.classList.toggle('hidden', state.selectedCategory === 'ALL');
+    }
+
+    async function copyTextToClipboard(text) {
+      const value = String(text || '').trim();
+      if (!value) return false;
+
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(value);
+          return true;
+        } catch (e) {}
+      }
+
+      // Fallback for older browsers / non-secure contexts
+      const ta = document.createElement('textarea');
+      ta.value = value;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    function flashCopyButton(btn, labelEl) {
+      if (!btn) return;
+      const orig = labelEl ? labelEl.textContent : 'Copy';
+      if (labelEl) labelEl.textContent = 'Copied!';
+      btn.classList.add('text-emerald-600', 'dark:text-emerald-400');
+      setTimeout(() => {
+        if (labelEl) labelEl.textContent = orig;
+        btn.classList.remove('text-emerald-600', 'dark:text-emerald-400');
+      }, 1600);
     }
 
     function updateFilterActiveDot() {
@@ -1208,6 +1342,10 @@
             <div class="flex items-center gap-2 pt-1">
               <button type="button" data-sim-act="Saved" data-id="${escapeHtml(item.article_id)}" class="px-3 py-1 rounded-lg text-[11px] font-semibold bg-emerald-600 text-white hover:bg-emerald-700">Save</button>
               <button type="button" data-sim-act="Discarded" data-id="${escapeHtml(item.article_id)}" class="px-3 py-1 rounded-lg text-[11px] font-semibold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 hover:bg-rose-200">Discard</button>
+              <button type="button" data-sim-copy="${escapeHtml(item.article_id)}"
+                class="ml-auto px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700">
+                Copy Text
+              </button>
             </div>
           </div>
         `;
@@ -1217,6 +1355,21 @@
         btn.addEventListener('click', () => {
           updateStatus(btn.dataset.id, btn.dataset.simAct);
           openSimilarDrawer(state.similarCurrentId);
+        });
+      });
+
+      listEl.querySelectorAll('button[data-sim-copy]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const art = getArticleById(btn.dataset.simCopy);
+          if (!art) return;
+          const ok = await copyTextToClipboard(art.full_text || art.summary || '');
+          if (ok) {
+            btn.textContent = 'Copied!';
+            setTimeout(() => { btn.textContent = 'Copy Text'; }, 1500);
+            showToast('Full text copied');
+          } else {
+            showToast('Could not copy text');
+          }
         });
       });
 
@@ -1459,12 +1612,39 @@
         });
       });
 
-      // Collapsible header filter panel
-      document.getElementById('btnToggleFilters').addEventListener('click', (e) => {
-        const panel = document.getElementById('filterPanel');
-        const isHidden = panel.classList.toggle('hidden');
-        e.currentTarget.setAttribute('aria-expanded', String(!isHidden));
-        if (!isHidden) document.getElementById('searchInput').focus();
+      // Collapsible category sidebar
+      document.getElementById('btnToggleCategories')?.addEventListener('click', () => toggleCategorySidebar());
+      document.getElementById('btnCloseCategories')?.addEventListener('click', () => toggleCategorySidebar(false));
+      document.getElementById('categoryBackdrop')?.addEventListener('click', () => toggleCategorySidebar(false));
+
+      // Collapsible header filter panel & search
+      const btnToggleFilters = document.getElementById('btnToggleFilters');
+      const filterPanel = document.getElementById('filterPanel');
+      const searchInput = document.getElementById('searchInput');
+      const btnClearSearch = document.getElementById('btnClearSearch');
+
+      btnToggleFilters?.addEventListener('click', () => {
+        if (!filterPanel) return;
+        const nowHidden = filterPanel.classList.toggle('hidden');
+        btnToggleFilters.setAttribute('aria-expanded', String(!nowHidden));
+        if (!nowHidden && searchInput) {
+          requestAnimationFrame(() => searchInput.focus());
+        }
+      });
+
+      searchInput?.addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        btnClearSearch?.classList.toggle('hidden', state.searchQuery.length === 0);
+        renderAll();
+      });
+
+      btnClearSearch?.addEventListener('click', () => {
+        if (!searchInput) return;
+        searchInput.value = '';
+        state.searchQuery = '';
+        btnClearSearch.classList.add('hidden');
+        renderAll();
+        searchInput.focus();
       });
 
       // Full Screen & Zen Mode controls
@@ -1501,11 +1681,7 @@
       });
 
       // Filters
-      document.getElementById('searchInput').addEventListener('input', (e) => {
-        state.searchQuery = e.target.value;
-        renderAll();
-      });
-      document.getElementById('dateFilter').addEventListener('change', (e) => {
+      document.getElementById('dateFilter')?.addEventListener('change', (e) => {
         state.selectedDate = e.target.value;
         renderAll();
       });
@@ -1554,6 +1730,19 @@
         closeFullTextModal();
         if (id) updateStatus(id, 'Saved');
       });
+      document.getElementById('btnCopyFullText')?.addEventListener('click', async (e) => {
+        const article = getArticleById(state.modalArticleId);
+        if (!article) return;
+
+        const textToCopy = article.full_text || article.summary || '';
+        const ok = await copyTextToClipboard(textToCopy);
+        if (ok) {
+          flashCopyButton(e.currentTarget, document.getElementById('copyFullTextLabel'));
+          showToast('Full text copied');
+        } else {
+          showToast('Could not copy text');
+        }
+      });
       document.getElementById('btnModalSimilar').addEventListener('click', () => {
         const id = state.modalArticleId;
         closeFullTextModal();
@@ -1599,10 +1788,16 @@
           closeFullTextModal();
           closeSimilarDrawer();
           closeSettingsModal();
+          toggleCategorySidebar(false);
           toggleZenMode(false);
           return;
         }
         if (state.modalArticleId || state.similarGroupId || !document.getElementById('settingsModal').classList.contains('hidden')) {
+          return;
+        }
+        if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          toggleCategorySidebar();
           return;
         }
         if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey) {
