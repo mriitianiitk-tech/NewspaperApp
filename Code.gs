@@ -1,0 +1,405 @@
+/**
+ * Newspaper App — Google Apps Script Backend
+ * Auto-syncs new rows from Master CSV (My Projects/Newspaper-App/newspaper_articles.csv)
+ * into the backing Google Sheet ("Newspaper App DB", tab "Articles"),
+ * and serves a JSON API for the standalone Cloudflare Pages/Workers swipe web app.
+ *
+ * DEPLOYMENT:
+ * 1. Open https://script.google.com -> New Project -> paste this entire file into Code.gs
+ * 2. Run `setupAndTestSync()` once from the editor to authorize Drive & Sheets permissions
+ * 3. Click Deploy -> New deployment -> Web app
+ *    - Execute as: Me
+ *    - Who has access: Anyone
+ * 4. Copy the Web App URL and paste it into Settings inside your Newspaper App (index.html)
+ */
+
+const CONFIG = {
+  // Exact Drive File ID for My Projects/Newspaper-App/newspaper_articles.csv
+  CSV_FILE_ID: '1I9ElSSa5DO_dglfHTgqQXewpEMXuvuOK',
+  // Fallback folder + filename lookup if the CSV file is ever replaced
+  CSV_FOLDER_ID: '1zPwmVBWw6hU_yZJpplRc1ShY3S0A5HEx',
+  CSV_FILE_NAME: 'newspaper_articles.csv',
+
+  // Exact Google Sheet ID for My Projects/Newspaper-App/Newspaper App DB
+  DB_SHEET_ID: '1jlPRLYywrqAu98HOkHbiI0tjP3RTCXcThTLPd5jFiG0',
+  DB_TAB_NAME: 'Articles',
+
+  // Optional: Set a secret token here and enter the same token in the Web App Settings.
+  // Leave empty ('') for no token check.
+  OPTIONAL_API_KEY: ''
+};
+
+const HEADERS = [
+  'article_id',
+  'date',
+  'newspaper',
+  'category',
+  'headline',
+  'summary',
+  'full_text',
+  'story_group_id',
+  'status',
+  'updated_at'
+];
+
+/**
+ * Helper to verify optional API key.
+ */
+function isAuthorized_(providedKey) {
+  if (!CONFIG.OPTIONAL_API_KEY) return true;
+  return String(providedKey || '') === String(CONFIG.OPTIONAL_API_KEY);
+}
+
+/**
+ * Helper to build JSON ContentService response.
+ */
+function jsonResponse_(payload) {
+  return ContentService
+    .createTextOutput(JSON.stringify(payload))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+/**
+ * Locate the master CSV file in Drive (by exact ID first, then by folder/name fallback).
+ */
+function getCsvFile_() {
+  try {
+    const file = DriveApp.getFileById(CONFIG.CSV_FILE_ID);
+    if (!file.isTrashed()) return file;
+  } catch (err) {
+    // Fall back to searching inside the Newspaper-App folder
+  }
+  const folder = DriveApp.getFolderById(CONFIG.CSV_FOLDER_ID);
+  const files = folder.getFilesByName(CONFIG.CSV_FILE_NAME);
+  if (files.hasNext()) {
+    return files.next();
+  }
+  throw new Error('Master CSV file "' + CONFIG.CSV_FILE_NAME + '" not found in Newspaper-App folder.');
+}
+
+/**
+ * Get (or initialize) the Articles tab in the backing Google Sheet.
+ */
+function getArticlesSheet_() {
+  const ss = SpreadsheetApp.openById(CONFIG.DB_SHEET_ID);
+  let sheet = ss.getSheetByName(CONFIG.DB_TAB_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(CONFIG.DB_TAB_NAME);
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(HEADERS);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+/**
+ * Parse rows from the master CSV (supports both raw text/csv and Google Sheet fallback).
+ */
+function readMasterCsvRows_() {
+  const file = getCsvFile_();
+  const mime = file.getMimeType();
+  let rawRows = [];
+
+  if (mime === MimeType.GOOGLE_SHEETS) {
+    const srcSheet = SpreadsheetApp.openById(file.getId()).getSheets()[0];
+    rawRows = srcSheet.getDataRange().getValues();
+  } else {
+    let csvText = file.getBlob().getDataAsString('UTF-8');
+    // Strip UTF-8 BOM if present
+    if (csvText.charCodeAt(0) === 0xFEFF) {
+      csvText = csvText.slice(1);
+    }
+    if (!csvText.trim()) return [];
+    rawRows = Utilities.parseCsv(csvText);
+  }
+
+  if (!rawRows || rawRows.length < 2) return [];
+
+  const headerMap = {};
+  rawRows[0].forEach(function (col, idx) {
+    headerMap[String(col || '').trim().toLowerCase()] = idx;
+  });
+
+  const records = [];
+  for (let i = 1; i < rawRows.length; i++) {
+    const row = rawRows[i];
+    const getVal = function (name) {
+      const idx = headerMap[name];
+      if (idx === undefined || idx >= row.length) return '';
+      const val = row[idx];
+      if (val instanceof Date) {
+        return Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+      }
+      return String(val === null || val === undefined ? '' : val).trim();
+    };
+
+    const articleId = getVal('article_id');
+    const headline = getVal('headline');
+    if (!articleId && !headline) continue;
+
+    records.push({
+      article_id: articleId || ('AUTO-' + i + '-' + Utilities.getUuid().slice(0, 8)),
+      date: getVal('date'),
+      newspaper: getVal('newspaper'),
+      category: getVal('category') || 'Uncategorized',
+      headline: headline,
+      summary: getVal('summary'),
+      full_text: getVal('full_text'),
+      story_group_id: getVal('story_group_id'),
+      status: normalizeStatus_(getVal('status'))
+    });
+  }
+  return records;
+}
+
+/**
+ * Normalize status values to Pending / Saved / Discarded.
+ */
+function normalizeStatus_(val) {
+  const s = String(val || '').trim().toLowerCase();
+  if (s === 'saved') return 'Saved';
+  if (s === 'discarded') return 'Discarded';
+  return 'Pending';
+}
+
+/**
+ * Auto-sync new CSV rows into the backing Google Sheet without overwriting existing swipe states.
+ * Safe to run on every GET request or on a 15-minute time-driven trigger.
+ */
+function syncCsvToSheet() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = getArticlesSheet_();
+    const lastRow = sheet.getLastRow();
+    const existingIds = {};
+
+    if (lastRow > 1) {
+      const idValues = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+      for (let i = 0; i < idValues.length; i++) {
+        const id = String(idValues[i][0] || '').trim();
+        if (id) existingIds[id] = true;
+      }
+    }
+
+    const csvRecords = readMasterCsvRows_();
+    const nowIso = new Date().toISOString();
+    const rowsToAppend = [];
+
+    for (let i = 0; i < csvRecords.length; i++) {
+      const rec = csvRecords[i];
+      if (!existingIds[rec.article_id]) {
+        existingIds[rec.article_id] = true;
+        rowsToAppend.push([
+          rec.article_id,
+          rec.date,
+          rec.newspaper,
+          rec.category,
+          rec.headline,
+          rec.summary,
+          rec.full_text,
+          rec.story_group_id,
+          rec.status || 'Pending',
+          nowIso
+        ]);
+      }
+    }
+
+    if (rowsToAppend.length > 0) {
+      sheet
+        .getRange(sheet.getLastRow() + 1, 1, rowsToAppend.length, HEADERS.length)
+        .setValues(rowsToAppend);
+    }
+
+    return {
+      added: rowsToAppend.length,
+      totalInCsv: csvRecords.length,
+      syncedAt: nowIso
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Read all articles from the backing Google Sheet and build API response payload.
+ */
+function getAllArticlesPayload_(syncMeta) {
+  const sheet = getArticlesSheet_();
+  const lastRow = sheet.getLastRow();
+  const articles = [];
+  const categoriesSet = [];
+  const categoriesSeen = {};
+  const datesSet = [];
+  const datesSeen = {};
+  const counts = { pending: 0, saved: 0, discarded: 0, total: 0 };
+
+  if (lastRow > 1) {
+    const values = sheet.getRange(2, 1, lastRow - 1, HEADERS.length).getValues();
+    for (let i = 0; i < values.length; i++) {
+      const r = values[i];
+      const articleId = String(r[0] || '').trim();
+      if (!articleId) continue;
+
+      const dateStr = r[1] instanceof Date
+        ? Utilities.formatDate(r[1], Session.getScriptTimeZone(), 'yyyy-MM-dd')
+        : String(r[1] || '').trim();
+      const category = String(r[3] || 'Uncategorized').trim();
+      const status = normalizeStatus_(r[8]);
+
+      if (category && !categoriesSeen[category]) {
+        categoriesSeen[category] = true;
+        categoriesSet.push(category);
+      }
+      if (dateStr && !datesSeen[dateStr]) {
+        datesSeen[dateStr] = true;
+        datesSet.push(dateStr);
+      }
+
+      counts.total++;
+      if (status === 'Saved') counts.saved++;
+      else if (status === 'Discarded') counts.discarded++;
+      else counts.pending++;
+
+      articles.push({
+        article_id: articleId,
+        date: dateStr,
+        newspaper: String(r[2] || '').trim(),
+        category: category,
+        headline: String(r[4] || '').trim(),
+        summary: String(r[5] || '').trim(),
+        full_text: String(r[6] || '').trim(),
+        story_group_id: String(r[7] || '').trim(),
+        status: status,
+        updated_at: String(r[9] || '').trim()
+      });
+    }
+  }
+
+  // Sort dates newest first
+  datesSet.sort(function (a, b) { return b.localeCompare(a); });
+
+  return {
+    ok: true,
+    articles: articles,
+    categories: categoriesSet,
+    dates: datesSet,
+    counts: counts,
+    sync: syncMeta || null
+  };
+}
+
+/**
+ * Update status for one or more article_ids in the backing Google Sheet.
+ */
+function updateArticleStatuses_(updates) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = getArticlesSheet_();
+    const lastRow = sheet.getLastRow();
+    if (lastRow <= 1) {
+      return { ok: false, error: 'No articles found in database.' };
+    }
+
+    const updateMap = {};
+    for (let i = 0; i < updates.length; i++) {
+      const item = updates[i];
+      if (item && item.article_id) {
+        updateMap[String(item.article_id).trim()] = normalizeStatus_(item.status);
+      }
+    }
+
+    const idRange = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    const statusRange = sheet.getRange(2, 9, lastRow - 1, 2);
+    const statusValues = statusRange.getValues();
+    const nowIso = new Date().toISOString();
+    let updatedCount = 0;
+
+    for (let i = 0; i < idRange.length; i++) {
+      const id = String(idRange[i][0] || '').trim();
+      if (updateMap[id]) {
+        statusValues[i][0] = updateMap[id];
+        statusValues[i][1] = nowIso;
+        updatedCount++;
+      }
+    }
+
+    if (updatedCount > 0) {
+      statusRange.setValues(statusValues);
+    }
+
+    return { ok: true, updated: updatedCount, updatedAt: nowIso };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * GET endpoint: Auto-syncs CSV -> Sheet and returns all articles as JSON.
+ */
+function doGet(e) {
+  try {
+    const params = (e && e.parameter) || {};
+    if (!isAuthorized_(params.key)) {
+      return jsonResponse_({ ok: false, error: 'Unauthorized: invalid API key.' });
+    }
+    const skipSync = params.skipSync === '1';
+    const syncMeta = skipSync ? null : syncCsvToSheet();
+    return jsonResponse_(getAllArticlesPayload_(syncMeta));
+  } catch (err) {
+    return jsonResponse_({ ok: false, error: err.message || String(err) });
+  }
+}
+
+/**
+ * POST endpoint: Handles swipe status updates, batch updates, and manual sync.
+ * Frontend sends Content-Type: text/plain to avoid CORS preflight with Apps Script.
+ */
+function doPost(e) {
+  try {
+    const rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    const body = JSON.parse(rawBody);
+
+    if (!isAuthorized_(body.key)) {
+      return jsonResponse_({ ok: false, error: 'Unauthorized: invalid API key.' });
+    }
+
+    const action = body.action || '';
+
+    if (action === 'updateStatus') {
+      if (!body.article_id || !body.status) {
+        return jsonResponse_({ ok: false, error: 'Missing article_id or status.' });
+      }
+      return jsonResponse_(updateArticleStatuses_([
+        { article_id: body.article_id, status: body.status }
+      ]));
+    }
+
+    if (action === 'batchUpdateStatus') {
+      if (!Array.isArray(body.updates) || body.updates.length === 0) {
+        return jsonResponse_({ ok: false, error: 'Missing updates array.' });
+      }
+      return jsonResponse_(updateArticleStatuses_(body.updates));
+    }
+
+    if (action === 'sync') {
+      const syncMeta = syncCsvToSheet();
+      return jsonResponse_(getAllArticlesPayload_(syncMeta));
+    }
+
+    return jsonResponse_({ ok: false, error: 'Unknown action: ' + action });
+  } catch (err) {
+    return jsonResponse_({ ok: false, error: err.message || String(err) });
+  }
+}
+
+/**
+ * Run this once manually in the Apps Script editor to authorize Drive + Sheets access
+ * and verify that syncing works cleanly.
+ */
+function setupAndTestSync() {
+  const result = syncCsvToSheet();
+  Logger.log('Sync complete: ' + JSON.stringify(result));
+}

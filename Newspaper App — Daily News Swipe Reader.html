@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Newspaper App — Daily News Swipe Reader</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Noto Sans Devanagari', 'sans-serif'],
+            serif: ['Georgia', 'Cambria', 'Noto Serif Devanagari', 'serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      overscroll-behavior-y: contain;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .swipe-card {
+      touch-action: none;
+      user-select: none;
+      will-change: transform, opacity;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+    }
+    .swipe-card.dragging {
+      transition: none;
+      cursor: grabbing;
+    }
+    .stamp {
+      opacity: 0;
+      transition: opacity 0.12s ease;
+      pointer-events: none;
+    }
+    .drawer-backdrop {
+      transition: opacity 0.22s ease;
+    }
+    .drawer-sheet {
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .full-text-body {
+      white-space: pre-wrap;
+      line-height: 1.8;
+    }
+  </style>
+</head>
+<body class="bg-[#F6F4EF] text-zinc-900 dark:bg-[#0E1116] dark:text-zinc-100 min-h-screen flex flex-col font-sans antialiased">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-[#F6F4EF]/95 dark:bg-[#0E1116]/95 backdrop-blur border-b border-zinc-200/80 dark:border-zinc-800">
+    <div class="max-w-3xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-zinc-900 dark:bg-amber-500 text-white dark:text-zinc-950 flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="newspaper" class="w-4 h-4"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">Newspaper App</h1>
+          <div class="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <span id="connDot" class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span>
+            <span id="connLabel" class="truncate">Demo Mode (Connect Apps Script)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnUndoTop" type="button" title="Undo last swipe (Z)" class="hidden items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200 hover:bg-amber-200 dark:hover:bg-amber-900/60 transition">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Undo</span>
+        </button>
+        <button id="btnSync" type="button" title="Sync CSV from Google Drive" class="p-2 rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition">
+          <i data-lucide="refresh-cw" class="w-4 h-4" id="syncIcon"></i>
+        </button>
+        <button id="btnTheme" type="button" title="Toggle Dark Mode" class="p-2 rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition">
+          <i data-lucide="moon" class="w-4 h-4" id="themeIcon"></i>
+        </button>
+        <button id="btnSettings" type="button" title="Settings & Apps Script URL" class="p-2 rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-3xl mx-auto px-3 sm:px-4 pb-2 flex items-center gap-1.5">
+      <button type="button" data-tab="Pending" class="tab-btn flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition">
+        <i data-lucide="inbox" class="w-4 h-4"></i>
+        <span>Inbox</span>
+        <span id="badgePending" class="px-1.5 py-0.5 text-[11px] rounded-full bg-zinc-200 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100">0</span>
+      </button>
+      <button type="button" data-tab="Saved" class="tab-btn flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition">
+        <i data-lucide="bookmark-check" class="w-4 h-4"></i>
+        <span>Saved</span>
+        <span id="badgeSaved" class="px-1.5 py-0.5 text-[11px] rounded-full bg-zinc-200 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100">0</span>
+      </button>
+      <button type="button" data-tab="Discarded" class="tab-btn flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition">
+        <i data-lucide="trash-2" class="w-4 h-4"></i>
+        <span>Discarded</span>
+        <span id="badgeDiscarded" class="px-1.5 py-0.5 text-[11px] rounded-full bg-zinc-200 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100">0</span>
+      </button>
+    </div>
+
+    <!-- Search + Date Filter + Dynamic Category Chips -->
+    <div class="max-w-3xl mx-auto px-3 sm:px-4 pb-2.5 space-y-2">
+      <div class="flex items-center gap-2">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="searchInput" type="search" placeholder="Search headlines, newspapers, Hindi/English text..." class="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900/20 dark:focus:ring-amber-500/30" />
+        </div>
+        <select id="dateFilter" aria-label="Filter by date" class="py-1.5 px-2.5 text-xs sm:text-sm rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900/20 dark:focus:ring-amber-500/30">
+          <option value="ALL">All Dates</option>
+        </select>
+      </div>
+      <div id="categoryChips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-4 py-4 flex flex-col">
+    <!-- INBOX SWIPE DECK VIEW -->
+    <section id="inboxView" class="flex-1 flex flex-col items-center justify-between gap-4">
+      <div id="deckContainer" class="relative w-full max-w-lg flex-1 min-h-[430px] sm:min-h-[470px] flex items-center justify-center"></div>
+
+      <!-- Swipe Controls Bar -->
+      <div id="swipeControls" class="w-full max-w-lg flex items-center justify-center gap-4 pb-2">
+        <button id="btnDiscard" type="button" title="Discard (Left Arrow)" class="w-14 h-14 rounded-full bg-white dark:bg-zinc-900 border-2 border-rose-200 dark:border-rose-900/70 text-rose-600 dark:text-rose-400 shadow-md hover:scale-105 active:scale-95 transition flex items-center justify-center">
+          <i data-lucide="x" class="w-7 h-7"></i>
+        </button>
+
+        <button id="btnUndo" type="button" title="Undo last swipe (Z)" class="w-11 h-11 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-amber-600 dark:text-amber-400 shadow-sm hover:scale-105 active:scale-95 disabled:opacity-35 disabled:pointer-events-none transition flex items-center justify-center">
+          <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+        </button>
+
+        <button id="btnSimilarAction" type="button" title="Similar Articles (Down Arrow)" class="hidden w-11 h-11 rounded-full bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-300 shadow-sm hover:scale-105 active:scale-95 transition items-center justify-center relative">
+          <i data-lucide="layers" class="w-5 h-5"></i>
+          <span id="similarActionCount" class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+        </button>
+
+        <button id="btnSave" type="button" title="Save (Right Arrow)" class="w-14 h-14 rounded-full bg-white dark:bg-zinc-900 border-2 border-emerald-200 dark:border-emerald-900/70 text-emerald-600 dark:text-emerald-400 shadow-md hover:scale-105 active:scale-95 transition flex items-center justify-center">
+          <i data-lucide="check" class="w-7 h-7"></i>
+        </button>
+      </div>
+
+      <!-- Subtle Keyboard / Gesture Hint -->
+      <p id="gestureHint" class="text-[11px] text-zinc-500 dark:text-zinc-400 text-center pb-1">
+        Swipe <strong class="text-rose-600 dark:text-rose-400">← Discard</strong> · <strong class="text-emerald-600 dark:text-emerald-400">→ Save</strong> · <strong class="text-indigo-600 dark:text-indigo-400">↓ Similar News</strong> · Keys: ← → ↓ Space Z
+      </p>
+    </section>
+
+    <!-- SAVED / DISCARDED LIST VIEW -->
+    <section id="listView" class="hidden flex-1 space-y-3 pb-8"></section>
+  </main>
+
+  <!-- Full Text Reader Modal -->
+  <div id="fullTextModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4">
+    <div class="bg-white dark:bg-zinc-900 w-full sm:max-w-2xl max-h-[92vh] rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-zinc-200 dark:border-zinc-800">
+      <div class="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="modalCategory" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800 truncate"></span>
+          <span id="modalMeta" class="text-xs text-zinc-500 dark:text-zinc-400 truncate"></span>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="btnFontMinus" type="button" class="px-2 py-1 text-xs font-bold rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800">A-</button>
+          <button id="btnFontPlus" type="button" class="px-2 py-1 text-xs font-bold rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800">A+</button>
+          <button id="btnCloseModal" type="button" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex-1 space-y-4">
+        <h2 id="modalHeadline" class="text-lg sm:text-xl font-bold leading-snug"></h2>
+        <div class="p-3.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/50">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 mb-1">English Summary</div>
+          <p id="modalSummary" class="text-sm text-zinc-800 dark:text-zinc-200 leading-relaxed"></p>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">Original Full Text</div>
+          <div id="modalFullText" class="full-text-body text-zinc-800 dark:text-zinc-200 font-serif text-base"></div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 flex flex-wrap items-center justify-between gap-2">
+        <button id="btnModalSimilar" type="button" class="hidden items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-200 hover:bg-indigo-200 transition">
+          <i data-lucide="layers" class="w-4 h-4"></i>
+          <span id="modalSimilarLabel">Similar Articles</span>
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="btnModalDiscard" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 hover:bg-rose-200 transition flex items-center gap-1.5">
+            <i data-lucide="x" class="w-4 h-4"></i> Discard
+          </button>
+          <button id="btnModalSave" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition flex items-center gap-1.5">
+            <i data-lucide="bookmark-check" class="w-4 h-4"></i> Save
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Swipe-Down Similar Articles Drawer -->
+  <div id="similarDrawer" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/60 backdrop-blur-xs">
+    <div class="drawer-sheet bg-[#F6F4EF] dark:bg-zinc-900 w-full max-w-2xl max-h-[88vh] rounded-t-3xl shadow-2xl flex flex-col overflow-hidden border-t border-zinc-200 dark:border-zinc-800">
+      <div class="px-5 py-3.5 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-8 h-8 rounded-xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0">
+            <i data-lucide="layers" class="w-4 h-4"></i>
+          </span>
+          <div class="min-w-0">
+            <h3 class="text-sm sm:text-base font-bold truncate">Similar Coverage Across Newspapers</h3>
+            <p id="similarSubtitle" class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate"></p>
+          </div>
+        </div>
+        <button id="btnCloseSimilar" type="button" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div id="similarList" class="p-4 overflow-y-auto flex-1 space-y-3"></div>
+
+      <div class="px-5 py-3 bg-white dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+        <button id="btnDiscardOtherSiblings" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-900 hover:bg-rose-100 transition">
+          Discard Other Pending Versions
+        </button>
+        <button id="btnCloseSimilarBottom" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900">
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings & Setup Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-zinc-900 w-full max-w-lg rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+        <h3 class="text-base font-bold flex items-center gap-2">
+          <i data-lucide="settings" class="w-4 h-4"></i> Backend & App Settings
+        </h3>
+        <button id="btnCloseSettings" type="button" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+        <div>
+          <label for="inputApiUrl" class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Google Apps Script Web App URL</label>
+          <input id="inputApiUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-sm rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
+          <p class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">Deploy <code>Code.gs</code> as a Web App ("Execute as: Me", "Who has access: Anyone") and paste the URL here.</p>
+        </div>
+
+        <div>
+          <label for="inputApiKey" class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Optional API Secret Token</label>
+          <input id="inputApiKey" type="password" placeholder="Leave blank if OPTIONAL_API_KEY is empty" class="w-full px-3 py-2 text-sm rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs space-y-1.5 text-zinc-600 dark:text-zinc-400">
+          <div class="font-bold text-zinc-800 dark:text-zinc-200">How Sync Works</div>
+          <p>1. Your daily newspaper workflow appends new rows to <code>My Projects/Newspaper-App/newspaper_articles.csv</code>.</p>
+          <p>2. Opening or refreshing this app triggers Apps Script to auto-sync new CSV rows into <strong>Newspaper App DB</strong> (Google Sheet).</p>
+          <p>3. Every Left/Right swipe updates the backing Google Sheet immediately and stays synced across phone and desktop.</p>
+        </div>
+
+        <div class="flex items-center justify-between pt-1">
+          <button id="btnLoadDemo" type="button" class="text-xs font-semibold text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 underline">
+            Reset to Demo Data
+          </button>
+          <div class="flex items-center gap-2">
+            <button id="btnCancelSettings" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700">Cancel</button>
+            <button id="btnSaveSettings" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-900 text-white dark:bg-amber-500 dark:text-zinc-950 hover:opacity-90">Save & Connect</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Toast -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-3 px-4 py-2.5 rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold shadow-xl">
+    <span id="toastMsg"></span>
+    <button id="toastUndoBtn" type="button" class="hidden underline text-amber-300 dark:text-amber-700 font-bold">Undo</button>
+  </div>
+
+  <script>
+    // =========================================================================
+    // DEMO DATA (Used only before connecting your Google Apps Script Web App URL)
+    // =========================================================================
+    const DEMO_ARTICLES = [
+      {
+        article_id: '20261220-VVIP-01-AU',
+        date: '2026-12-20',
+        newspaper: 'Amar Ujala (p. 7)',
+        category: 'Upcoming VVIP Movements in Varanasi',
+        headline: 'PM Modi to Launch CM Kamal Yojana & Address 40,000 Women on Dec 22',
+        summary: 'PM Narendra Modi will visit Varanasi on Tuesday, 22 December 2026, to transfer ₹10,000 first instalments under CM Kamal Yojana, distribute 2,500 scooties, and inaugurate Sadguru Eye Hospital.',
+        full_text: 'वाराणसी। प्रधानमंत्री नरेंद्र मोदी मंगलवार, 22 दिसंबर 2026 को अपने संसदीय क्षेत्र वाराणसी पहुंचेंगे। संपूर्णानंद संस्कृत विश्वविद्यालय परिसर में आयोजित मातृशक्ति सम्मेलन में 40 हजार महिलाओं की भागीदारी का लक्ष्य रखा गया है।\n\nभाजपा काशी क्षेत्र अध्यक्ष अशोक चौरसिया ने तैयारियों की समीक्षा की और बूथ स्तर पर 4-5 महिलाओं की टोलियां गठित की गई हैं। कार्यक्रम के दौरान मुख्यमंत्री कर्मशील आत्मनिर्भर महिला लाभ योजना के तहत पात्र महिलाओं के खाते में 10 हजार रुपये की पहली किस्त डीबीटी से भेजी जाएगी। साथ ही रानी लक्ष्मीबाई स्कूटी योजना के अंतर्गत 2,500 स्कूटियों का वितरण और गंजारी में सद्गुरु नेत्र चिकित्सालय का लोकार्पण भी प्रस्तावित है।',
+        story_group_id: 'GRP-20261220-01',
+        status: 'Pending'
+      },
+      {
+        article_id: '20261220-VVIP-01-DJ',
+        date: '2026-12-20',
+        newspaper: 'Dainik Jagran (p. 7)',
+        category: 'Upcoming VVIP Movements in Varanasi',
+        headline: 'DM & VC Inspect Sampurnanand Venue; 9 Welcome Points Planned for PM Visit',
+        summary: 'DM Satyendra Kumar and VC Prof. Bihari Lal Sharma inspected Sampurnanand University ground ahead of PM Modi’s Dec 22 visit, while BJP Mahanagar finalized 9 welcome points from Police Lines.',
+        full_text: 'वाराणसी। प्रधानमंत्री नरेंद्र मोदी के 22 दिसंबर के आगमन को लेकर प्रशासनिक और सांगठनिक तैयारियां तेज हो गई हैं। जिलाधिकारी सत्येंद्र कुमार और कुलपति प्रो. बिहारी लाल शर्मा ने संपूर्णानंद संस्कृत विश्वविद्यालय मैदान व सरस्वती भवन पुस्तकालय का निरीक्षण किया।\n\nभाजपा महानगर इकाई की ओर से पुलिस लाइन से संपूर्णानंद संस्कृत विश्वविद्यालय तक नौ स्थानों पर भव्य स्वागत की तैयारी की गई है—जिनमें पूर्वांचल नेत्रालय, पुलिस लाइन चौराहा, डीआईजी कॉलोनी के पास, तनिष्क शोरूम, खजुरी तिराहा, जिला जेल के पास, गिरजा देवी सांस्कृतिक संकुल, हुकुलगंज तिराहा और चौकाघाट फ्लाईओवर के नीचे स्वागत बिंदु शामिल हैं।',
+        story_group_id: 'GRP-20261220-01',
+        status: 'Pending'
+      },
+      {
+        article_id: '20261220-BLW-01-DJ',
+        date: '2026-12-20',
+        newspaper: 'Dainik Jagran (p. 26)',
+        category: 'BLW Varanasi (Bareka)',
+        headline: 'Property Classified Listing Near DLW (2-Storey House)',
+        summary: 'A City IV classified advertisement lists a 2-storey house for sale near DLW for ₹60 lakh alongside properties in Gurudham, Rathyatra, and Mahmoorganj.',
+        full_text: 'संपत्ति बिक्री (सिटी-IV वर्गीकृत): गुरुधाम, रथयात्रा, कबीरनगर, महमूरगंज एवं DLW के पास 2 मंजिला मकान 60 लाख रुपये में बिक्री हेतु उपलब्ध। संपर्क: सुरेश जी, मोबाइल: 9670980784।',
+        story_group_id: '',
+        status: 'Pending'
+      },
+      {
+        article_id: '20261220-RAIL-01-HC',
+        date: '2026-12-20',
+        newspaper: 'Hindustan Chandauli (p. 9)',
+        category: 'Railway News & Operational Updates',
+        headline: 'Indian Railways Clarifies IVF Reimbursement Rules for Unmarried & Divorced Women',
+        summary: 'Under updated CGHS/Railway guidelines, unmarried, divorced, and widowed women employees aged 21–50 are eligible for IVF reimbursement up to ₹65,000 per cycle (max 3 cycles) upon meeting clinical conditions.',
+        full_text: 'प्रयागराज। अब अविवाहित, विधवा और तलाकशुदा महिला रेलकर्मियों को भी सरकार की स्वास्थ्य योजना के तहत आईवीएफ (टेस्ट ट्यूब बेबी) उपचार के खर्च की प्रतिपूर्ति मिल सकेगी। रेलवे ने स्पष्ट किया है कि केवल वैवाहिक स्थिति के आधार पर किसी पात्र महिला को इस सुविधा से वंचित नहीं किया जा सकता।\n\nनई व्यवस्था में महिला की आयु 21 से 50 वर्ष के बीच होनी चाहिए। एक लाभार्थी को जीवनकाल में अधिकतम तीन आईवीएफ चक्रों के खर्च की प्रतिपूर्ति की जा सकेगी। निजी अस्पताल में पूर्व अनुमति से इलाज कराने पर अधिकतम 65 हजार से एक लाख रुपये प्रति चक्र तक प्रतिपूर्ति की सीमा तय की गई है।',
+        story_group_id: 'GRP-20261220-02',
+        status: 'Pending'
+      },
+      {
+        article_id: '20261220-RAIL-01-HV',
+        date: '2026-12-20',
+        newspaper: 'Hindustan Varanasi (p. 13)',
+        category: 'Railway News & Operational Updates',
+        headline: 'IVF Expense Reimbursement Extended to Unmarried & Divorced Women Staff',
+        summary: 'Hindustan Varanasi reports the same Railway directive extending IVF treatment reimbursement to eligible unmarried and divorced women railway employees.',
+        full_text: 'वाराणसी। भारतीय रेलवे ने महिला कर्मचारियों के लिए पुराने नियमों में बदलाव करते हुए अविवाहित और तलाकशुदा महिला कर्मियों को भी आईवीएफ उपचार खर्च की प्रतिपूर्ति का लाभ देने का निर्देश जारी किया है। पात्रता के लिए निर्धारित चिकित्सकीय और प्रशासनिक शर्तें पूरी करनी होंगी।',
+        story_group_id: 'GRP-20261220-02',
+        status: 'Pending'
+      },
+      {
+        article_id: '20261220-TEND-01-BUNDLE',
+        date: '2026-12-20',
+        newspaper: 'Hindustan Chandauli (p. 14); Amar Ujala (p. 11, 33, 35, 40); Dainik Jagran (p. 8)',
+        category: 'Railway E-Tenders & Public Auction Notices',
+        headline: 'Daily Railway E-Tenders & Public Auctions Bundle (4 Notices — NER & ECR)',
+        summary: 'Bundled daily railway tenders covering NER Varanasi 25 kV yard electrification (₹2.57 cr), NER Izzatnagar TRD outsourcing (₹4.77 cr), ECR PGMS (₹343.07 cr), and Varanasi station catering/MPS e-auctions.',
+        full_text: '1. NER (Varanasi Division) — SrDEE-TRD-BSB-2026-27-T51\n• Work: 25 kV electrification work related to yard modification under Varanasi Division\n• Estimated Cost: ₹2,57,30,492.36 | EMD: ₹5,14,600/-\n• Closing: 11-01-2027 at 14:45 hrs (9 months) | Portal: www.ireps.gov.in\n\n2. NER (Izzatnagar Division) — SRDEE-TRD-IZN-2026-27-T20\n• Work: Outsourcing of TRD maintenance works for two years in Izzatnagar Division\n• Estimated Cost: ₹4,77,47,546.99 | EMD: ₹9,55,000/-\n• Closing: 11-01-2027 at 11:00 hrs (24 months) | Portal: www.ireps.gov.in\n\n3. ECR (CAO/Construction/South, Patna) — ECR-CAO-CON-S-PGMS-01-26-27\n• Work: Project General Management Services (PGMS) for projects under CAO/Construction/South\n• Estimated Cost: ₹3,43,07,40,669.99 | EMD: ₹68,61,490/-\n• Closing: 27-01-2027 at 15:00 hrs (48 months) | Portal: www.ireps.gov.in\n\n4. NER (Varanasi Division) — E-Auctions BSB-CATG-12-2026 & BSB-MPS-12-2026\n• Work: Station catering stalls, Multi-Purpose Stalls & Pay-and-Use facilities\n• Portal: www.ireps.gov.in',
+        story_group_id: '',
+        status: 'Pending'
+      }
+    ];
+
+    // =========================================================================
+    // STATE MANAGEMENT
+    // =========================================================================
+    const STORAGE_KEYS = {
+      API_URL: 'newspaper_app_gas_url_v1',
+      API_KEY: 'newspaper_app_gas_key_v1',
+      THEME: 'newspaper_app_theme_v1',
+      FONT_SIZE: 'newspaper_app_font_v1'
+    };
+
+    const state = {
+      apiUrl: '',
+      apiKey: '',
+      isLive: false,
+      articles: [],
+      activeTab: 'Pending',
+      selectedCategory: 'ALL',
+      selectedDate: 'ALL',
+      searchQuery: '',
+      undoStack: [],
+      modalArticleId: null,
+      similarGroupId: null,
+      similarCurrentId: null,
+      fontSizePx: 16,
+      toastTimer: null,
+      isSyncing: false
+    };
+
+    function safeGetStorage(key, fallback) {
+      try {
+        const val = localStorage.getItem(key);
+        return val !== null ? val : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function safeSetStorage(key, value) {
+      try {
+        localStorage.setItem(key, value);
+      } catch (e) {}
+    }
+
+    // Category pill color palette (deterministic by category name so new categories look great automatically)
+    const CAT_STYLES = [
+      'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200',
+      'bg-sky-100 text-sky-900 dark:bg-sky-900/40 dark:text-sky-200',
+      'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-200',
+      'bg-violet-100 text-violet-900 dark:bg-violet-900/40 dark:text-violet-200',
+      'bg-rose-100 text-rose-900 dark:bg-rose-900/40 dark:text-rose-200',
+      'bg-teal-100 text-teal-900 dark:bg-teal-900/40 dark:text-teal-200'
+    ];
+
+    function getCategoryStyle(cat) {
+      let hash = 0;
+      const str = String(cat || '');
+      for (let i = 0; i < str.length; i++) {
+        hash = ((hash << 5) - hash) + str.charCodeAt(i);
+        hash |= 0;
+      }
+      return CAT_STYLES[Math.abs(hash) % CAT_STYLES.length];
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // =========================================================================
+    // DATA HELPERS
+    // =========================================================================
+    function getArticleById(id) {
+      return state.articles.find(a => a.article_id === id) || null;
+    }
+
+    function getLinkedArticles(article) {
+      if (!article || !article.story_group_id) return [];
+      return state.articles.filter(a => a.story_group_id === article.story_group_id);
+    }
+
+    function getSiblingArticles(article) {
+      if (!article || !article.story_group_id) return [];
+      return state.articles.filter(a => a.story_group_id === article.story_group_id && a.article_id !== article.article_id);
+    }
+
+    function getFilteredArticles(statusFilter) {
+      const q = state.searchQuery.trim().toLowerCase();
+      return state.articles.filter(a => {
+        if (statusFilter && a.status !== statusFilter) return false;
+        if (state.selectedCategory !== 'ALL' && a.category !== state.selectedCategory) return false;
+        if (state.selectedDate !== 'ALL' && a.date !== state.selectedDate) return false;
+        if (q) {
+          const hay = (a.headline + ' ' + a.summary + ' ' + a.newspaper + ' ' + a.category + ' ' + a.full_text).toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function getUniqueCategories() {
+      const seen = new Set();
+      const list = [];
+      state.articles.forEach(a => {
+        if (a.category && !seen.has(a.category)) {
+          seen.add(a.category);
+          list.push(a.category);
+        }
+      });
+      return list;
+    }
+
+    function getUniqueDates() {
+      const seen = new Set();
+      state.articles.forEach(a => { if (a.date) seen.add(a.date); });
+      return Array.from(seen).sort((a, b) => b.localeCompare(a));
+    }
+
+    // =========================================================================
+    // BACKEND API (GOOGLE APPS SCRIPT)
+    // =========================================================================
+    async function fetchFromBackend(forceSync) {
+      if (!state.apiUrl) {
+        state.isLive = false;
+        state.articles = DEMO_ARTICLES.map(a => ({ ...a }));
+        updateConnectionBadge();
+        renderAll();
+        return;
+      }
+
+      setSyncing(true);
+      try {
+        let res;
+        if (forceSync) {
+          res = await fetch(state.apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'sync', key: state.apiKey })
+          });
+        } else {
+          const sep = state.apiUrl.includes('?') ? '&' : '?';
+          const url = state.apiKey ? (state.apiUrl + sep + 'key=' + encodeURIComponent(state.apiKey)) : state.apiUrl;
+          res = await fetch(url, { method: 'GET' });
+        }
+        const data = await res.json();
+        if (!data.ok) {
+          throw new Error(data.error || 'Backend returned an error.');
+        }
+        state.articles = Array.isArray(data.articles) ? data.articles : [];
+        state.isLive = true;
+        updateConnectionBadge();
+        renderAll();
+        if (data.sync && data.sync.added > 0) {
+          showToast('Synced ' + data.sync.added + ' new article' + (data.sync.added > 1 ? 's' : '') + ' from CSV');
+        } else if (forceSync) {
+          showToast('Synced with Google Sheet (' + state.articles.length + ' total)');
+        }
+      } catch (err) {
+        state.isLive = false;
+        updateConnectionBadge('Sync error — check Apps Script URL');
+        showToast('Could not connect: ' + (err.message || 'Check URL in Settings'));
+        if (state.articles.length === 0) {
+          state.articles = DEMO_ARTICLES.map(a => ({ ...a }));
+          renderAll();
+        }
+      } finally {
+        setSyncing(false);
+      }
+    }
+
+    async function persistStatusUpdates(updates) {
+      if (!state.apiUrl || !state.isLive) return;
+      try {
+        const payload = updates.length === 1
+          ? { action: 'updateStatus', article_id: updates[0].article_id, status: updates[0].status, key: state.apiKey }
+          : { action: 'batchUpdateStatus', updates: updates, key: state.apiKey };
+
+        const res = await fetch(state.apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Update failed');
+      } catch (err) {
+        showToast('Offline/Sync warning: change saved locally only');
+      }
+    }
+
+    function updateStatus(articleId, newStatus, pushToUndo) {
+      const article = getArticleById(articleId);
+      if (!article || article.status === newStatus) return;
+
+      const prevStatus = article.status;
+      article.status = newStatus;
+      article.updated_at = new Date().toISOString();
+
+      if (pushToUndo !== false) {
+        state.undoStack.push({ article_id: articleId, prevStatus: prevStatus, newStatus: newStatus });
+        if (state.undoStack.length > 30) state.undoStack.shift();
+      }
+
+      renderAll();
+      persistStatusUpdates([{ article_id: articleId, status: newStatus }]);
+
+      if (pushToUndo !== false) {
+        const label = newStatus === 'Saved' ? 'Saved article' : (newStatus === 'Discarded' ? 'Discarded article' : 'Moved to Inbox');
+        showToast(label, true);
+      }
+    }
+
+    function undoLastSwipe() {
+      const last = state.undoStack.pop();
+      if (!last) return;
+      const article = getArticleById(last.article_id);
+      if (!article) return;
+      article.status = last.prevStatus;
+      renderAll();
+      persistStatusUpdates([{ article_id: last.article_id, status: last.prevStatus }]);
+      showToast('Restored to ' + last.prevStatus);
+    }
+
+    // =========================================================================
+    // UI RENDERING
+    // =========================================================================
+    function updateConnectionBadge(errorText) {
+      const dot = document.getElementById('connDot');
+      const label = document.getElementById('connLabel');
+      if (state.isLive) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 inline-block';
+        label.textContent = 'Connected to Google Sheet';
+      } else if (errorText) {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500 inline-block';
+        label.textContent = errorText;
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500 inline-block';
+        label.textContent = 'Demo Mode · Tap Settings to connect';
+      }
+    }
+
+    function setSyncing(active) {
+      state.isSyncing = active;
+      const icon = document.getElementById('syncIcon');
+      if (icon) icon.classList.toggle('animate-spin', active);
+    }
+
+    function renderCountsAndTabs() {
+      const pending = state.articles.filter(a => a.status === 'Pending').length;
+      const saved = state.articles.filter(a => a.status === 'Saved').length;
+      const discarded = state.articles.filter(a => a.status === 'Discarded').length;
+
+      document.getElementById('badgePending').textContent = pending;
+      document.getElementById('badgeSaved').textContent = saved;
+      document.getElementById('badgeDiscarded').textContent = discarded;
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.className = 'tab-btn flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition ' + (
+          active
+            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 shadow-sm'
+            : 'bg-white/80 dark:bg-zinc-900/70 text-zinc-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-800 border border-zinc-200/70 dark:border-zinc-800'
+        );
+      });
+
+      const hasUndo = state.undoStack.length > 0;
+      const btnUndo = document.getElementById('btnUndo');
+      const btnUndoTop = document.getElementById('btnUndoTop');
+      if (btnUndo) btnUndo.disabled = !hasUndo;
+      if (btnUndoTop) {
+        btnUndoTop.classList.toggle('hidden', !hasUndo);
+        btnUndoTop.classList.toggle('flex', hasUndo);
+      }
+    }
+
+    function renderFilters() {
+      // Dates dropdown
+      const dateSelect = document.getElementById('dateFilter');
+      const dates = getUniqueDates();
+      const prevVal = state.selectedDate;
+      dateSelect.innerHTML = '<option value="ALL">All Dates</option>' + dates.map(d =>
+        '<option value="' + escapeHtml(d) + '">' + escapeHtml(d) + '</option>'
+      ).join('');
+      dateSelect.value = dates.includes(prevVal) ? prevVal : 'ALL';
+      state.selectedDate = dateSelect.value;
+
+      // Dynamic Category chips
+      const chipsEl = document.getElementById('categoryChips');
+      const cats = getUniqueCategories();
+      const tabItems = state.articles.filter(a => a.status === state.activeTab && (state.selectedDate === 'ALL' || a.date === state.selectedDate));
+
+      const makeChip = (val, label, count) => {
+        const active = state.selectedCategory === val;
+        return '<button type="button" data-cat="' + escapeHtml(val) + '" class="cat-chip shrink-0 px-3 py-1 rounded-full text-xs font-medium transition border ' + (
+          active
+            ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-amber-500 dark:text-zinc-950 dark:border-amber-500'
+            : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400'
+        ) + '">' + escapeHtml(label) + ' <span class="opacity-70 ml-0.5">(' + count + ')</span></button>';
+      };
+
+      let html = makeChip('ALL', 'All', tabItems.length);
+      cats.forEach(c => {
+        const cnt = tabItems.filter(a => a.category === c).length;
+        html += makeChip(c, c, cnt);
+      });
+      chipsEl.innerHTML = html;
+
+      chipsEl.querySelectorAll('.cat-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedCategory = btn.dataset.cat;
+          renderAll();
+        });
+      });
+    }
+
+    function renderInboxDeck() {
+      const inboxView = document.getElementById('inboxView');
+      const listView = document.getElementById('listView');
+      const deck = document.getElementById('deckContainer');
+      const controls = document.getElementById('swipeControls');
+      const hint = document.getElementById('gestureHint');
+      const btnSimAction = document.getElementById('btnSimilarAction');
+      const simCountEl = document.getElementById('similarActionCount');
+
+      inboxView.classList.remove('hidden');
+      listView.classList.add('hidden');
+
+      const pending = getFilteredArticles('Pending');
+
+      if (pending.length === 0) {
+        controls.classList.add('hidden');
+        hint.classList.add('hidden');
+        deck.innerHTML = `
+          <div class="w-full bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 p-8 text-center shadow-sm space-y-3">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <i data-lucide="check-circle-2" class="w-8 h-8"></i>
+            </div>
+            <h2 class="text-lg font-bold">Inbox Cleared!</h2>
+            <p class="text-sm text-zinc-500 dark:text-zinc-400 max-w-xs mx-auto">
+              No pending articles match your current filters. Sync for new CSV updates or check your Saved tab.
+            </p>
+            <div class="pt-2 flex items-center justify-center gap-2">
+              <button type="button" id="btnEmptySync" class="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-900 text-white dark:bg-amber-500 dark:text-zinc-950">Sync CSV</button>
+              <button type="button" id="btnEmptyResetFilters" class="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200">Reset Filters</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('btnEmptySync').addEventListener('click', () => fetchFromBackend(true));
+        document.getElementById('btnEmptyResetFilters').addEventListener('click', () => {
+          state.selectedCategory = 'ALL';
+          state.selectedDate = 'ALL';
+          state.searchQuery = '';
+          document.getElementById('searchInput').value = '';
+          renderAll();
+        });
+        lucide.createIcons();
+        return;
+      }
+
+      controls.classList.remove('hidden');
+      hint.classList.remove('hidden');
+
+      const top = pending[0];
+      const next = pending[1] || null;
+      const siblings = getSiblingArticles(top);
+
+      if (siblings.length > 0) {
+        btnSimAction.classList.remove('hidden');
+        btnSimAction.classList.add('flex');
+        simCountEl.textContent = siblings.length;
+      } else {
+        btnSimAction.classList.add('hidden');
+        btnSimAction.classList.remove('flex');
+      }
+
+      let html = '';
+
+      // Background stacked preview card
+      if (next) {
+        html += `
+          <div class="absolute inset-x-3 top-3 bottom-0 bg-white/80 dark:bg-zinc-900/70 rounded-3xl border border-zinc-200 dark:border-zinc-800 shadow-sm scale-[0.96] translate-y-2 pointer-events-none p-5 flex flex-col justify-between opacity-75">
+            <div class="space-y-3">
+              <span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-semibold ${getCategoryStyle(next.category)}">${escapeHtml(next.category)}</span>
+              <h3 class="text-lg font-bold text-zinc-400 dark:text-zinc-500 line-clamp-2">${escapeHtml(next.headline)}</h3>
+            </div>
+          </div>
+        `;
+      }
+
+      // Active front swipeable card
+      const similarBanner = siblings.length > 0 ? `
+        <button type="button" id="cardSimilarPill" class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/80 text-indigo-800 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition text-left">
+          <div class="flex items-center gap-2 min-w-0">
+            <i data-lucide="layers" class="w-4 h-4 shrink-0 text-indigo-600 dark:text-indigo-400"></i>
+            <span class="text-xs font-semibold truncate">${siblings.length} similar ${siblings.length === 1 ? 'article' : 'articles'} in other papers</span>
+          </div>
+          <span class="text-[11px] font-bold shrink-0 flex items-center gap-0.5">Swipe ↓ <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></span>
+        </button>
+      ` : '';
+
+      html += `
+        <article id="activeCard" data-id="${escapeHtml(top.article_id)}" class="swipe-card relative z-10 w-full bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200/90 dark:border-zinc-800 shadow-xl p-5 sm:p-6 flex flex-col justify-between min-h-[420px] sm:min-h-[455px] cursor-grab">
+          <!-- Directional Overlay Stamps -->
+          <div id="stampSave" class="stamp absolute top-6 left-5 z-20 px-3.5 py-1 rounded-xl border-4 border-emerald-500 text-emerald-600 dark:text-emerald-400 font-black text-xl tracking-widest -rotate-12 bg-white/90 dark:bg-zinc-900/90">SAVE</div>
+          <div id="stampDiscard" class="stamp absolute top-6 right-5 z-20 px-3.5 py-1 rounded-xl border-4 border-rose-500 text-rose-600 dark:text-rose-400 font-black text-xl tracking-widest rotate-12 bg-white/90 dark:bg-zinc-900/90">DISCARD</div>
+          <div id="stampSimilar" class="stamp absolute top-6 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1 rounded-xl border-2 border-indigo-500 text-indigo-600 dark:text-indigo-300 font-bold text-xs tracking-wide bg-indigo-50/95 dark:bg-indigo-950/95">SIMILAR ARTICLES ↓</div>
+
+          <div class="space-y-3.5">
+            <!-- Top Metadata Row -->
+            <div class="flex items-start justify-between gap-2">
+              <span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold ${getCategoryStyle(top.category)}">${escapeHtml(top.category)}</span>
+              <span class="text-[11px] font-semibold text-zinc-400 dark:text-zinc-500 shrink-0">${pending.length} left</span>
+            </div>
+
+            <!-- Newspaper & Date -->
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400 font-medium">
+              <span class="inline-flex items-center gap-1"><i data-lucide="book-open" class="w-3.5 h-3.5"></i> ${escapeHtml(top.newspaper)}</span>
+              <span class="inline-flex items-center gap-1"><i data-lucide="calendar" class="w-3.5 h-3.5"></i> ${escapeHtml(top.date)}</span>
+            </div>
+
+            <!-- Headline -->
+            <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-snug text-zinc-900 dark:text-zinc-50">
+              ${escapeHtml(top.headline)}
+            </h2>
+
+            <!-- Summary -->
+            <p class="text-sm sm:text-[15px] text-zinc-600 dark:text-zinc-300 leading-relaxed">
+              ${escapeHtml(top.summary)}
+            </p>
+          </div>
+
+          <div class="pt-5 space-y-2.5">
+            ${similarBanner}
+            <button type="button" id="btnCardReadFull" class="w-full py-2.5 px-4 rounded-2xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 text-xs sm:text-sm font-semibold hover:opacity-90 active:scale-[0.99] transition flex items-center justify-center gap-2">
+              <i data-lucide="file-text" class="w-4 h-4"></i>
+              <span>Read Full Text (Original Language)</span>
+            </button>
+          </div>
+        </article>
+      `;
+
+      deck.innerHTML = html;
+      lucide.createIcons();
+
+      // Bind front-card button clicks (stopping drag interference)
+      const readBtn = document.getElementById('btnCardReadFull');
+      readBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openFullTextModal(top.article_id);
+      });
+
+      const simPill = document.getElementById('cardSimilarPill');
+      if (simPill) {
+        simPill.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openSimilarDrawer(top.article_id);
+        });
+      }
+
+      attachCardSwipeHandlers(document.getElementById('activeCard'), top, siblings.length > 0);
+    }
+
+    function renderListView() {
+      const inboxView = document.getElementById('inboxView');
+      const listView = document.getElementById('listView');
+      inboxView.classList.add('hidden');
+      listView.classList.remove('hidden');
+
+      const items = getFilteredArticles(state.activeTab);
+      if (items.length === 0) {
+        listView.innerHTML = `
+          <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
+            No ${state.activeTab.toLowerCase()} articles match your filters.
+          </div>
+        `;
+        return;
+      }
+
+      listView.innerHTML = items.map(item => {
+        const siblings = getSiblingArticles(item);
+        const simBtn = siblings.length > 0
+          ? `<button type="button" data-action="similar" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 hover:bg-indigo-100 flex items-center gap-1"><i data-lucide="layers" class="w-3.5 h-3.5"></i> ${siblings.length} Similar</button>`
+          : '';
+
+        const actionBtns = state.activeTab === 'Saved'
+          ? `<button type="button" data-action="pending" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200">Move to Inbox</button>
+             <button type="button" data-action="discard" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 hover:bg-rose-100">Discard</button>`
+          : `<button type="button" data-action="pending" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 hover:bg-amber-200">Restore to Inbox</button>
+             <button type="button" data-action="save" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-200">Save</button>`;
+
+        return `
+          <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 shadow-xs space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${getCategoryStyle(item.category)}">${escapeHtml(item.category)}</span>
+              <span class="text-[11px] text-zinc-500 dark:text-zinc-400">${escapeHtml(item.newspaper)} · ${escapeHtml(item.date)}</span>
+            </div>
+            <h3 class="text-base font-bold leading-snug">${escapeHtml(item.headline)}</h3>
+            <p class="text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">${escapeHtml(item.summary)}</p>
+            <div class="pt-1 flex flex-wrap items-center gap-2">
+              <button type="button" data-action="read" data-id="${escapeHtml(item.article_id)}" class="px-3 py-1 rounded-lg text-[11px] font-semibold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900">Read Full Text</button>
+              ${simBtn}
+              <div class="flex items-center gap-1.5 ml-auto">${actionBtns}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+
+      listView.querySelectorAll('button[data-action]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.id;
+          const act = btn.dataset.action;
+          if (act === 'read') openFullTextModal(id);
+          else if (act === 'similar') openSimilarDrawer(id);
+          else if (act === 'save') updateStatus(id, 'Saved');
+          else if (act === 'discard') updateStatus(id, 'Discarded');
+          else if (act === 'pending') updateStatus(id, 'Pending');
+        });
+      });
+    }
+
+    function renderAll() {
+      renderCountsAndTabs();
+      renderFilters();
+      if (state.activeTab === 'Pending') {
+        renderInboxDeck();
+      } else {
+        renderListView();
+      }
+    }
+
+    // =========================================================================
+    // SWIPE GESTURE ENGINE (LEFT = DISCARD, RIGHT = SAVE, DOWN = SIMILAR)
+    // =========================================================================
+    function attachCardSwipeHandlers(cardEl, article, hasSimilar) {
+      if (!cardEl) return;
+      let startX = 0, startY = 0, dx = 0, dy = 0, dragging = false;
+      const stampSave = cardEl.querySelector('#stampSave');
+      const stampDiscard = cardEl.querySelector('#stampDiscard');
+      const stampSimilar = cardEl.querySelector('#stampSimilar');
+
+      const onPointerDown = (e) => {
+        if (e.target.closest('button')) return;
+        dragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        dx = 0;
+        dy = 0;
+        cardEl.classList.add('dragging');
+        if (cardEl.setPointerCapture) {
+          try { cardEl.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+      };
+
+      const onPointerMove = (e) => {
+        if (!dragging) return;
+        dx = e.clientX - startX;
+        dy = e.clientY - startY;
+
+        const isDownGesture = hasSimilar && dy > 25 && Math.abs(dy) > Math.abs(dx) * 1.2;
+
+        if (isDownGesture) {
+          const clampedY = Math.min(dy, 110);
+          cardEl.style.transform = `translate3d(0, ${clampedY}px, 0)`;
+          stampSimilar.style.opacity = Math.min(clampedY / 75, 1);
+          stampSave.style.opacity = 0;
+          stampDiscard.style.opacity = 0;
+        } else {
+          const rot = dx * 0.055;
+          cardEl.style.transform = `translate3d(${dx}px, ${dy * 0.15}px, 0) rotate(${rot}deg)`;
+          stampSave.style.opacity = dx > 20 ? Math.min((dx - 20) / 80, 1) : 0;
+          stampDiscard.style.opacity = dx < -20 ? Math.min((-dx - 20) / 80, 1) : 0;
+          stampSimilar.style.opacity = 0;
+        }
+      };
+
+      const onPointerUp = () => {
+        if (!dragging) return;
+        dragging = false;
+        cardEl.classList.remove('dragging');
+
+        if (hasSimilar && dy > 75 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+          cardEl.style.transform = '';
+          stampSimilar.style.opacity = 0;
+          openSimilarDrawer(article.article_id);
+          return;
+        }
+
+        if (dx > 95) {
+          animateAndSwipe('Saved');
+        } else if (dx < -95) {
+          animateAndSwipe('Discarded');
+        } else {
+          cardEl.style.transform = '';
+          stampSave.style.opacity = 0;
+          stampDiscard.style.opacity = 0;
+          stampSimilar.style.opacity = 0;
+        }
+      };
+
+      cardEl.addEventListener('pointerdown', onPointerDown);
+      cardEl.addEventListener('pointermove', onPointerMove);
+      cardEl.addEventListener('pointerup', onPointerUp);
+      cardEl.addEventListener('pointercancel', onPointerUp);
+    }
+
+    function animateAndSwipe(targetStatus) {
+      const pending = getFilteredArticles('Pending');
+      if (pending.length === 0) return;
+      const top = pending[0];
+      const cardEl = document.getElementById('activeCard');
+      if (!cardEl) {
+        updateStatus(top.article_id, targetStatus);
+        return;
+      }
+      const dir = targetStatus === 'Saved' ? 1 : -1;
+      const stamp = cardEl.querySelector(dir === 1 ? '#stampSave' : '#stampDiscard');
+      if (stamp) stamp.style.opacity = 1;
+      cardEl.style.transform = `translate3d(${dir * 460}px, 24px, 0) rotate(${dir * 22}deg)`;
+      cardEl.style.opacity = '0';
+      setTimeout(() => {
+        updateStatus(top.article_id, targetStatus);
+      }, 220);
+    }
+
+    // =========================================================================
+    // FULL TEXT MODAL
+    // =========================================================================
+    function openFullTextModal(articleId) {
+      const article = getArticleById(articleId);
+      if (!article) return;
+      state.modalArticleId = articleId;
+
+      const catEl = document.getElementById('modalCategory');
+      catEl.textContent = article.category;
+      catEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold truncate ' + getCategoryStyle(article.category);
+
+      document.getElementById('modalMeta').textContent = article.newspaper + ' · ' + article.date;
+      document.getElementById('modalHeadline').textContent = article.headline;
+      document.getElementById('modalSummary').textContent = article.summary;
+
+      const fullEl = document.getElementById('modalFullText');
+      fullEl.textContent = article.full_text || 'No full text stored for this entry.';
+      fullEl.style.fontSize = state.fontSizePx + 'px';
+
+      const siblings = getSiblingArticles(article);
+      const btnSim = document.getElementById('btnModalSimilar');
+      if (siblings.length > 0) {
+        btnSim.classList.remove('hidden');
+        btnSim.classList.add('flex');
+        document.getElementById('modalSimilarLabel').textContent = siblings.length + ' Similar';
+      } else {
+        btnSim.classList.add('hidden');
+        btnSim.classList.remove('flex');
+      }
+
+      const modal = document.getElementById('fullTextModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeFullTextModal() {
+      const modal = document.getElementById('fullTextModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      state.modalArticleId = null;
+    }
+
+    // =========================================================================
+    // SIMILAR ARTICLES DRAWER (SWIPE DOWN)
+    // =========================================================================
+    function openSimilarDrawer(articleId) {
+      const current = getArticleById(articleId);
+      if (!current || !current.story_group_id) return;
+
+      state.similarCurrentId = articleId;
+      state.similarGroupId = current.story_group_id;
+
+      const linked = getLinkedArticles(current);
+      // Put other newspapers first, current at bottom or clearly badged
+      const sorted = linked.slice().sort((a, b) => (a.article_id === articleId ? 1 : -1));
+
+      document.getElementById('similarSubtitle').textContent = linked.length + ' newspapers covered this story on ' + current.date;
+
+      const listEl = document.getElementById('similarList');
+      listEl.innerHTML = sorted.map(item => {
+        const isCurrent = item.article_id === articleId;
+        const statusColor = item.status === 'Saved'
+          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200'
+          : (item.status === 'Discarded'
+            ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200'
+            : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300');
+
+        return `
+          <div class="bg-white dark:bg-zinc-950 rounded-2xl border ${isCurrent ? 'border-indigo-400 dark:border-indigo-600' : 'border-zinc-200 dark:border-zinc-800'} p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold text-zinc-900 dark:text-zinc-100">${escapeHtml(item.newspaper)}</span>
+                ${isCurrent ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200">Current Card</span>' : ''}
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${statusColor}">${escapeHtml(item.status)}</span>
+            </div>
+            <h4 class="text-sm font-bold leading-snug">${escapeHtml(item.headline)}</h4>
+            <p class="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">${escapeHtml(item.summary)}</p>
+            <details class="group">
+              <summary class="cursor-pointer text-xs font-semibold text-indigo-600 dark:text-indigo-400 select-none">Show Original Full Text</summary>
+              <div class="mt-2 pt-2 border-t border-zinc-100 dark:border-zinc-800 full-text-body font-serif text-sm text-zinc-800 dark:text-zinc-200">${escapeHtml(item.full_text)}</div>
+            </details>
+            <div class="flex items-center gap-2 pt-1">
+              <button type="button" data-sim-act="Saved" data-id="${escapeHtml(item.article_id)}" class="px-3 py-1 rounded-lg text-[11px] font-semibold bg-emerald-600 text-white hover:bg-emerald-700">Save</button>
+              <button type="button" data-sim-act="Discarded" data-id="${escapeHtml(item.article_id)}" class="px-3 py-1 rounded-lg text-[11px] font-semibold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 hover:bg-rose-200">Discard</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('button[data-sim-act]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          updateStatus(btn.dataset.id, btn.dataset.simAct);
+          openSimilarDrawer(state.similarCurrentId);
+        });
+      });
+
+      const drawer = document.getElementById('similarDrawer');
+      drawer.classList.remove('hidden');
+      drawer.classList.add('flex');
+    }
+
+    function closeSimilarDrawer() {
+      const drawer = document.getElementById('similarDrawer');
+      drawer.classList.add('hidden');
+      drawer.classList.remove('flex');
+      state.similarGroupId = null;
+      state.similarCurrentId = null;
+    }
+
+    function discardOtherPendingSiblings() {
+      if (!state.similarGroupId || !state.similarCurrentId) return;
+      const others = state.articles.filter(
+        a => a.story_group_id === state.similarGroupId && a.article_id !== state.similarCurrentId && a.status === 'Pending'
+      );
+      if (others.length === 0) {
+        showToast('No other pending versions to discard');
+        return;
+      }
+      const updates = others.map(a => {
+        a.status = 'Discarded';
+        return { article_id: a.article_id, status: 'Discarded' };
+      });
+      renderAll();
+      persistStatusUpdates(updates);
+      openSimilarDrawer(state.similarCurrentId);
+      showToast('Discarded ' + updates.length + ' duplicate version' + (updates.length > 1 ? 's' : ''));
+    }
+
+    // =========================================================================
+    // SETTINGS, THEME & TOAST
+    // =========================================================================
+    function openSettingsModal() {
+      document.getElementById('inputApiUrl').value = state.apiUrl;
+      document.getElementById('inputApiKey').value = state.apiKey;
+      const m = document.getElementById('settingsModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeSettingsModal() {
+      const m = document.getElementById('settingsModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function applyTheme(dark) {
+      document.documentElement.classList.toggle('dark', dark);
+      safeSetStorage(STORAGE_KEYS.THEME, dark ? 'dark' : 'light');
+      const icon = document.getElementById('themeIcon');
+      if (icon) {
+        icon.setAttribute('data-lucide', dark ? 'sun' : 'moon');
+        lucide.createIcons();
+      }
+    }
+
+    function showToast(msg, withUndo) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      const undoBtn = document.getElementById('toastUndoBtn');
+      undoBtn.classList.toggle('hidden', !withUndo);
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 3200);
+    }
+
+    // =========================================================================
+    // INITIALIZATION & EVENT LISTENERS
+    // =========================================================================
+    function init() {
+      state.apiUrl = safeGetStorage(STORAGE_KEYS.API_URL, '');
+      state.apiKey = safeGetStorage(STORAGE_KEYS.API_KEY, '');
+      state.fontSizePx = parseInt(safeGetStorage(STORAGE_KEYS.FONT_SIZE, '16'), 10) || 16;
+
+      const savedTheme = safeGetStorage(STORAGE_KEYS.THEME, 'light');
+      applyTheme(savedTheme === 'dark');
+
+      // Tabs
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          renderAll();
+        });
+      });
+
+      // Filters
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderAll();
+      });
+      document.getElementById('dateFilter').addEventListener('change', (e) => {
+        state.selectedDate = e.target.value;
+        renderAll();
+      });
+
+      // Swipe Buttons
+      document.getElementById('btnDiscard').addEventListener('click', () => animateAndSwipe('Discarded'));
+      document.getElementById('btnSave').addEventListener('click', () => animateAndSwipe('Saved'));
+      document.getElementById('btnUndo').addEventListener('click', undoLastSwipe);
+      document.getElementById('btnUndoTop').addEventListener('click', undoLastSwipe);
+      document.getElementById('toastUndoBtn').addEventListener('click', undoLastSwipe);
+
+      document.getElementById('btnSimilarAction').addEventListener('click', () => {
+        const pending = getFilteredArticles('Pending');
+        if (pending.length > 0) openSimilarDrawer(pending[0].article_id);
+      });
+
+      // Header Buttons
+      document.getElementById('btnSync').addEventListener('click', () => fetchFromBackend(true));
+      document.getElementById('btnTheme').addEventListener('click', () => {
+        applyTheme(!document.documentElement.classList.contains('dark'));
+      });
+      document.getElementById('btnSettings').addEventListener('click', openSettingsModal);
+
+      // Full Text Modal Controls
+      document.getElementById('btnCloseModal').addEventListener('click', closeFullTextModal);
+      document.getElementById('fullTextModal').addEventListener('click', (e) => {
+        if (e.target.id === 'fullTextModal') closeFullTextModal();
+      });
+      document.getElementById('btnFontMinus').addEventListener('click', () => {
+        state.fontSizePx = Math.max(13, state.fontSizePx - 1);
+        safeSetStorage(STORAGE_KEYS.FONT_SIZE, String(state.fontSizePx));
+        document.getElementById('modalFullText').style.fontSize = state.fontSizePx + 'px';
+      });
+      document.getElementById('btnFontPlus').addEventListener('click', () => {
+        state.fontSizePx = Math.min(24, state.fontSizePx + 1);
+        safeSetStorage(STORAGE_KEYS.FONT_SIZE, String(state.fontSizePx));
+        document.getElementById('modalFullText').style.fontSize = state.fontSizePx + 'px';
+      });
+      document.getElementById('btnModalDiscard').addEventListener('click', () => {
+        const id = state.modalArticleId;
+        closeFullTextModal();
+        if (id) updateStatus(id, 'Discarded');
+      });
+      document.getElementById('btnModalSave').addEventListener('click', () => {
+        const id = state.modalArticleId;
+        closeFullTextModal();
+        if (id) updateStatus(id, 'Saved');
+      });
+      document.getElementById('btnModalSimilar').addEventListener('click', () => {
+        const id = state.modalArticleId;
+        closeFullTextModal();
+        if (id) openSimilarDrawer(id);
+      });
+
+      // Similar Drawer Controls
+      document.getElementById('btnCloseSimilar').addEventListener('click', closeSimilarDrawer);
+      document.getElementById('btnCloseSimilarBottom').addEventListener('click', closeSimilarDrawer);
+      document.getElementById('similarDrawer').addEventListener('click', (e) => {
+        if (e.target.id === 'similarDrawer') closeSimilarDrawer();
+      });
+      document.getElementById('btnDiscardOtherSiblings').addEventListener('click', discardOtherPendingSiblings);
+
+      // Settings Modal Controls
+      document.getElementById('btnCloseSettings').addEventListener('click', closeSettingsModal);
+      document.getElementById('btnCancelSettings').addEventListener('click', closeSettingsModal);
+      document.getElementById('settingsModal').addEventListener('click', (e) => {
+        if (e.target.id === 'settingsModal') closeSettingsModal();
+      });
+      document.getElementById('btnSaveSettings').addEventListener('click', () => {
+        state.apiUrl = document.getElementById('inputApiUrl').value.trim();
+        state.apiKey = document.getElementById('inputApiKey').value.trim();
+        safeSetStorage(STORAGE_KEYS.API_URL, state.apiUrl);
+        safeSetStorage(STORAGE_KEYS.API_KEY, state.apiKey);
+        closeSettingsModal();
+        fetchFromBackend(false);
+      });
+      document.getElementById('btnLoadDemo').addEventListener('click', () => {
+        state.apiUrl = '';
+        state.apiKey = '';
+        safeSetStorage(STORAGE_KEYS.API_URL, '');
+        safeSetStorage(STORAGE_KEYS.API_KEY, '');
+        closeSettingsModal();
+        fetchFromBackend(false);
+        showToast('Switched to Demo Mode');
+      });
+
+      // Desktop Keyboard Shortcuts
+      document.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+        if (e.key === 'Escape') {
+          closeFullTextModal();
+          closeSimilarDrawer();
+          closeSettingsModal();
+          return;
+        }
+        if (state.modalArticleId || state.similarGroupId || !document.getElementById('settingsModal').classList.contains('hidden')) {
+          return;
+        }
+        if (state.activeTab === 'Pending') {
+          if (e.key === 'ArrowLeft') { e.preventDefault(); animateAndSwipe('Discarded'); }
+          else if (e.key === 'ArrowRight') { e.preventDefault(); animateAndSwipe('Saved'); }
+          else if (e.key === 'ArrowDown') {
+            const pending = getFilteredArticles('Pending');
+            if (pending.length > 0 && getSiblingArticles(pending[0]).length > 0) {
+              e.preventDefault();
+              openSimilarDrawer(pending[0].article_id);
+            }
+          } else if (e.key === ' ' || e.key === 'Enter') {
+            const pending = getFilteredArticles('Pending');
+            if (pending.length > 0) {
+              e.preventDefault();
+              openFullTextModal(pending[0].article_id);
+            }
+          } else if (e.key.toLowerCase() === 'z') {
+            e.preventDefault();
+            undoLastSwipe();
+          }
+        }
+      });
+
+      lucide.createIcons();
+      fetchFromBackend(false);
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
