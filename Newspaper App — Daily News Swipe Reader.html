@@ -369,8 +369,10 @@
       FONT_SIZE: 'newspaper_app_font_v1'
     };
 
+    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbyXTiVoIZ1k29zihmtRA4p6DCm3g8KmtmMxyPY_cJVdY-1hQ89ftv0RQ4Wd3LJjJAQhDA/exec';
+
     const state = {
-      apiUrl: '',
+      apiUrl: DEFAULT_API_URL,
       apiKey: '',
       isLive: false,
       articles: [],
@@ -1162,7 +1164,7 @@
     // INITIALIZATION & EVENT LISTENERS
     // =========================================================================
     function init() {
-      state.apiUrl = safeGetStorage(STORAGE_KEYS.API_URL, '');
+      state.apiUrl = safeGetStorage(STORAGE_KEYS.API_URL, '') || DEFAULT_API_URL;
       state.apiKey = safeGetStorage(STORAGE_KEYS.API_KEY, '');
       state.fontSizePx = parseInt(safeGetStorage(STORAGE_KEYS.FONT_SIZE, '16'), 10) || 16;
 
