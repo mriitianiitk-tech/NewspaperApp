@@ -170,21 +170,25 @@
       </div>
     </div>
 
-    <!-- Collapsible Search + Date Panel -->
-    <div id="filterPanel" class="hidden max-w-3xl mx-auto px-3 sm:px-4 pb-2.5 pt-2 border-t border-zinc-200/60 dark:border-zinc-800">
-      <div class="flex items-center gap-2">
-        <div class="relative flex-1">
-          <i data-lucide="search" class="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input id="searchInput" type="text" inputmode="search" autocomplete="off"
-            placeholder="Search headlines, papers, Hindi/English..."
-            class="w-full pl-8 pr-8 py-1.5 text-xs sm:text-sm rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900/20 dark:focus:ring-amber-500/30" />
-          <button id="btnClearSearch" type="button" title="Clear search"
-            class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200">
-            <i data-lucide="x" class="w-3.5 h-3.5"></i>
-          </button>
-        </div>
+    <!-- Collapsible Search + Date + Newspaper Panel -->
+    <div id="filterPanel" class="hidden max-w-3xl mx-auto px-3 sm:px-4 pb-2.5 pt-2 border-t border-zinc-200/60 dark:border-zinc-800 space-y-2">
+      <div class="relative">
+        <i data-lucide="search" class="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input id="searchInput" type="text" inputmode="search" autocomplete="off"
+          placeholder="Search headlines, papers, Hindi/English..."
+          class="w-full pl-8 pr-8 py-1.5 text-xs sm:text-sm rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900/20 dark:focus:ring-amber-500/30" />
+        <button id="btnClearSearch" type="button" title="Clear search"
+          class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <select id="newspaperFilter" aria-label="Filter by newspaper"
+          class="w-full py-1.5 px-2.5 text-xs sm:text-sm rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900/20 dark:focus:ring-amber-500/30">
+          <option value="ALL">All Newspapers</option>
+        </select>
         <select id="dateFilter" aria-label="Filter by date"
-          class="py-1.5 px-2.5 text-xs sm:text-sm rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900/20 dark:focus:ring-amber-500/30">
+          class="w-full py-1.5 px-2.5 text-xs sm:text-sm rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900/20 dark:focus:ring-amber-500/30">
           <option value="ALL">All Dates</option>
         </select>
       </div>
@@ -538,6 +542,7 @@
       articles: [],
       activeTab: 'Pending',
       selectedCategory: 'ALL',
+      selectedNewspaper: 'ALL',
       selectedDate: 'ALL',
       searchQuery: '',
       undoStack: [],
@@ -643,11 +648,32 @@
       return tokens.every(tok => expandSearchToken(tok).some(alias => hay.includes(alias)));
     }
 
+    function extractNewspapers(raw) {
+      return String(raw || '')
+        .split(';')
+        .map(part => part.replace(/\s*\(p\.?\s*[^)]*\)\s*/gi, '').trim())
+        .filter(Boolean);
+    }
+
+    function getUniqueNewspapers() {
+      const seen = new Set();
+      state.articles.forEach(a => {
+        extractNewspapers(a.newspaper).forEach(name => seen.add(name));
+      });
+      return Array.from(seen).sort((a, b) => a.localeCompare(b));
+    }
+
+    function matchesNewspaperFilter(article, selected) {
+      if (selected === 'ALL') return true;
+      return extractNewspapers(article.newspaper).includes(selected);
+    }
+
     function getFilteredArticles(statusFilter) {
       const isSearching = Boolean(state.searchQuery.trim());
       return state.articles.filter(a => {
         if (statusFilter && !isSearching && a.status !== statusFilter) return false;
         if (state.selectedCategory !== 'ALL' && a.category !== state.selectedCategory) return false;
+        if (!matchesNewspaperFilter(a, state.selectedNewspaper)) return false;
         if (state.selectedDate !== 'ALL' && a.date !== state.selectedDate) return false;
         if (isSearching && !matchesSearchQuery(a, state.searchQuery)) return false;
         return true;
@@ -816,6 +842,7 @@
       const hasActiveFilter =
         state.searchQuery.trim() !== '' ||
         state.selectedCategory !== 'ALL' ||
+        state.selectedNewspaper !== 'ALL' ||
         state.selectedDate !== 'ALL';
 
       const pending = hasActiveFilter
@@ -852,6 +879,18 @@
     }
 
     function renderFilters() {
+      // Newspapers dropdown
+      const newspaperSelect = document.getElementById('newspaperFilter');
+      if (newspaperSelect) {
+        const papers = getUniqueNewspapers();
+        const prevPaper = state.selectedNewspaper;
+        newspaperSelect.innerHTML = '<option value="ALL">All Newspapers</option>' + papers.map(p =>
+          '<option value="' + escapeHtml(p) + '">' + escapeHtml(p) + '</option>'
+        ).join('');
+        newspaperSelect.value = papers.includes(prevPaper) ? prevPaper : 'ALL';
+        state.selectedNewspaper = newspaperSelect.value;
+      }
+
       // Dates dropdown
       const dateSelect = document.getElementById('dateFilter');
       const dates = getUniqueDates();
@@ -891,6 +930,7 @@
       const isSearching = Boolean(state.searchQuery.trim());
       const tabItems = state.articles.filter(a =>
         (isSearching || a.status === state.activeTab) &&
+        matchesNewspaperFilter(a, state.selectedNewspaper) &&
         (state.selectedDate === 'ALL' || a.date === state.selectedDate) &&
         matchesSearchQuery(a, state.searchQuery)
       );
@@ -968,6 +1008,7 @@
     function updateFilterActiveDot() {
       const active =
         state.selectedCategory !== 'ALL' ||
+        state.selectedNewspaper !== 'ALL' ||
         state.selectedDate !== 'ALL' ||
         state.searchQuery.trim() !== '';
       const dot = document.getElementById('filterActiveDot');
@@ -1009,9 +1050,11 @@
         document.getElementById('btnEmptySync').addEventListener('click', () => fetchFromBackend(true));
         document.getElementById('btnEmptyResetFilters').addEventListener('click', () => {
           state.selectedCategory = 'ALL';
+          state.selectedNewspaper = 'ALL';
           state.selectedDate = 'ALL';
           state.searchQuery = '';
           document.getElementById('searchInput').value = '';
+          document.getElementById('btnClearSearch')?.classList.add('hidden');
           renderAll();
         });
         lucide.createIcons();
@@ -1761,6 +1804,10 @@
       });
 
       // Filters
+      document.getElementById('newspaperFilter')?.addEventListener('change', (e) => {
+        state.selectedNewspaper = e.target.value;
+        renderAll();
+      });
       document.getElementById('dateFilter')?.addEventListener('change', (e) => {
         state.selectedDate = e.target.value;
         renderAll();
