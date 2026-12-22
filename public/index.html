@@ -611,19 +611,45 @@
       return state.articles.filter(a => a.story_group_id === article.story_group_id && a.article_id !== article.article_id);
     }
 
+    const SEARCH_ALIASES = [
+      ['blw', 'bareka', 'बरेका', 'dlw', 'डीरेका'],
+      ['modi', 'pm', 'मोदी', 'प्रधानमंत्री'],
+      ['rail', 'railway', 'railways', 'रेल', 'रेलवे'],
+      ['varanasi', 'kashi', 'banaras', 'वाराणसी', 'काशी', 'बनारस'],
+      ['tender', 'tenders', 'auction', 'निविदा', 'नीलामी'],
+      ['fog', 'कोहरा', 'कोहरे'],
+      ['yogi', 'cm', 'योगी', 'मुख्यमंत्री']
+    ];
+
+    function expandSearchToken(tok) {
+      for (const group of SEARCH_ALIASES) {
+        if (group.includes(tok)) return group;
+      }
+      return [tok];
+    }
+
+    function matchesSearchQuery(article, query) {
+      const q = String(query || '').trim().toLowerCase();
+      if (!q) return true;
+      const tokens = q.split(/\s+/).filter(Boolean);
+      const hay = [
+        article.headline,
+        article.summary,
+        article.newspaper,
+        article.category,
+        article.date,
+        article.full_text
+      ].map((v) => String(v || '')).join(' ').toLowerCase();
+      return tokens.every(tok => expandSearchToken(tok).some(alias => hay.includes(alias)));
+    }
+
     function getFilteredArticles(statusFilter) {
-      const q = state.searchQuery.trim().toLowerCase();
-      return state.articles.filter((a) => {
-        if (statusFilter && a.status !== statusFilter) return false;
+      const isSearching = Boolean(state.searchQuery.trim());
+      return state.articles.filter(a => {
+        if (statusFilter && !isSearching && a.status !== statusFilter) return false;
         if (state.selectedCategory !== 'ALL' && a.category !== state.selectedCategory) return false;
         if (state.selectedDate !== 'ALL' && a.date !== state.selectedDate) return false;
-        if (q) {
-          const hay = [a.headline, a.summary, a.newspaper, a.category, a.full_text]
-            .map((v) => String(v || ''))
-            .join(' ')
-            .toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
+        if (isSearching && !matchesSearchQuery(a, state.searchQuery)) return false;
         return true;
       });
     }
@@ -862,8 +888,11 @@
       if (!chipsEl) return;
 
       const cats = getUniqueCategories();
-      const tabItems = state.articles.filter(
-        (a) => a.status === state.activeTab && (state.selectedDate === 'ALL' || a.date === state.selectedDate)
+      const isSearching = Boolean(state.searchQuery.trim());
+      const tabItems = state.articles.filter(a =>
+        (isSearching || a.status === state.activeTab) &&
+        (state.selectedDate === 'ALL' || a.date === state.selectedDate) &&
+        matchesSearchQuery(a, state.searchQuery)
       );
 
       const makeRow = (val, label, count) => {
@@ -1098,32 +1127,71 @@
       inboxView.classList.add('hidden');
       listView.classList.remove('hidden');
 
-      const items = getFilteredArticles(state.activeTab);
+      const isSearching = Boolean(state.searchQuery.trim());
+      const items = getFilteredArticles(isSearching ? null : state.activeTab);
+      const searchBanner = isSearching ? `
+        <div class="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/60 text-xs">
+          <span class="font-semibold text-amber-900 dark:text-amber-200">Found ${items.length} result${items.length === 1 ? '' : 's'} across Inbox, Saved & Discarded</span>
+          <button type="button" id="btnClearSearchBanner" class="px-2.5 py-1 rounded-lg font-semibold bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100">Clear</button>
+        </div>
+      ` : '';
+
+      const bindBannerClear = () => {
+        const clr = document.getElementById('btnClearSearchBanner');
+        if (clr) {
+          clr.addEventListener('click', () => {
+            state.searchQuery = '';
+            const searchEl = document.getElementById('searchInput');
+            if (searchEl) searchEl.value = '';
+            document.getElementById('btnClearSearch')?.classList.add('hidden');
+            renderAll();
+          });
+        }
+      };
+
       if (items.length === 0) {
-        listView.innerHTML = `
+        listView.innerHTML = searchBanner + `
           <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
-            No ${state.activeTab.toLowerCase()} articles match your filters.
+            No ${isSearching ? '' : state.activeTab.toLowerCase() + ' '}articles match your filters.
           </div>
         `;
+        bindBannerClear();
         return;
       }
 
-      listView.innerHTML = items.map(item => {
+      listView.innerHTML = searchBanner + items.map(item => {
         const siblings = getSiblingArticles(item);
         const simBtn = siblings.length > 0
           ? `<button type="button" data-action="similar" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 hover:bg-indigo-100 flex items-center gap-1"><i data-lucide="layers" class="w-3.5 h-3.5"></i> ${siblings.length} Similar</button>`
           : '';
 
-        const actionBtns = state.activeTab === 'Saved'
+        const statusBadge = isSearching
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${
+              item.status === 'Saved'
+                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200'
+                : (item.status === 'Discarded'
+                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200'
+                  : 'bg-zinc-200 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200')
+            }">${item.status === 'Pending' ? 'Inbox' : item.status}</span>`
+          : '';
+
+        const effectiveStatus = isSearching ? item.status : state.activeTab;
+        const actionBtns = effectiveStatus === 'Saved'
           ? `<button type="button" data-action="pending" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200">Move to Inbox</button>
              <button type="button" data-action="discard" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 hover:bg-rose-100">Discard</button>`
-          : `<button type="button" data-action="pending" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 hover:bg-amber-200">Restore to Inbox</button>
-             <button type="button" data-action="save" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-200">Save</button>`;
+          : (effectiveStatus === 'Pending'
+            ? `<button type="button" data-action="discard" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 hover:bg-rose-100">Discard</button>
+               <button type="button" data-action="save" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-200">Save</button>`
+            : `<button type="button" data-action="pending" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 hover:bg-amber-200">Restore to Inbox</button>
+               <button type="button" data-action="save" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-200">Save</button>`);
 
         return `
           <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 shadow-xs space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${getCategoryStyle(item.category)}">${escapeHtml(item.category)}</span>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${getCategoryStyle(item.category)}">${escapeHtml(item.category)}</span>
+                ${statusBadge}
+              </div>
               <span class="text-[11px] text-zinc-500 dark:text-zinc-400">${escapeHtml(item.newspaper)} · ${escapeHtml(item.date)}</span>
             </div>
             <h3 class="text-base font-bold leading-snug">${escapeHtml(item.headline)}</h3>
@@ -1138,6 +1206,7 @@
       }).join('');
 
       lucide.createIcons();
+      bindBannerClear();
 
       listView.querySelectorAll('button[data-action]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -1155,7 +1224,7 @@
     function renderAll() {
       renderCountsAndTabs();
       renderFilters();
-      if (state.activeTab === 'Pending') {
+      if (state.activeTab === 'Pending' && !state.searchQuery.trim()) {
         renderInboxDeck();
       } else {
         renderListView();
@@ -1228,6 +1297,9 @@
           stampSave.style.opacity = 0;
           stampDiscard.style.opacity = 0;
           stampSimilar.style.opacity = 0;
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {
+            openFullTextModal(article.article_id);
+          }
         }
       };
 
