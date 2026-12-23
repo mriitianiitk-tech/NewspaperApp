@@ -1,8 +1,8 @@
 /**
- * Newspaper App — Google Apps Script Backend
- * Auto-syncs new rows from Master CSV (My Projects/Newspaper-App/newspaper_articles.csv)
- * into the backing Google Sheet ("Newspaper App DB", tab "Articles"),
- * and serves a JSON API for the standalone Cloudflare Pages/Workers swipe web app.
+ * News & Narrative App — Google Apps Script Backend (Direct Google Sheet Mode)
+ * Serves articles, official documents, and Living Narrative cards directly from
+ * "Newspaper App DB" (tab "Articles"), with optional legacy CSV fallback and
+ * age-based cleanup that always preserves Saved items.
  *
  * DEPLOYMENT:
  * 1. Open https://script.google.com -> New Project -> paste this entire file into Code.gs
@@ -14,11 +14,14 @@
  */
 
 const CONFIG = {
-  // Exact Drive File ID for My Projects/Newspaper-App/newspaper_articles.csv
-  CSV_FILE_ID: '1I9ElSSa5DO_dglfHTgqQXewpEMXuvuOK',
-  // Fallback folder + filename lookup if the CSV file is ever replaced
+  // Auto-discovers the newest newspaper_articles.csv inside this folder
+  // so you never need to update a file ID or redeploy when new rows are added!
   CSV_FOLDER_ID: '1zPwmVBWw6hU_yZJpplRc1ShY3S0A5HEx',
   CSV_FILE_NAME: 'newspaper_articles.csv',
+  // Optional: pin a specific file ID only if you want to override auto-discovery
+  CSV_FILE_ID: '',
+  // Tab used to remember deleted article_ids so CSV sync won't re-import them
+  DELETED_TAB_NAME: 'DeletedIDs',
 
   // Exact Google Sheet ID for My Projects/Newspaper-App/Newspaper App DB
   DB_SHEET_ID: '1jlPRLYywrqAu98HOkHbiI0tjP3RTCXcThTLPd5jFiG0',
@@ -63,18 +66,105 @@ function jsonResponse_(payload) {
  * Locate the master CSV file in Drive (by exact ID first, then by folder/name fallback).
  */
 function getCsvFile_() {
-  try {
-    const file = DriveApp.getFileById(CONFIG.CSV_FILE_ID);
-    if (!file.isTrashed()) return file;
-  } catch (err) {
-    // Fall back to searching inside the Newspaper-App folder
+  if (CONFIG.CSV_FILE_ID) {
+    try {
+      const pinned = DriveApp.getFileById(CONFIG.CSV_FILE_ID);
+      if (!pinned.isTrashed()) return pinned;
+    } catch (err) {}
   }
   const folder = DriveApp.getFolderById(CONFIG.CSV_FOLDER_ID);
   const files = folder.getFilesByName(CONFIG.CSV_FILE_NAME);
-  if (files.hasNext()) {
-    return files.next();
+  let newest = null;
+  let newestTime = 0;
+  while (files.hasNext()) {
+    const candidate = files.next();
+    if (candidate.isTrashed()) continue;
+    const t = candidate.getLastUpdated().getTime();
+    if (!newest || t > newestTime) {
+      newest = candidate;
+      newestTime = t;
+    }
   }
-  throw new Error('Master CSV file "' + CONFIG.CSV_FILE_NAME + '" not found in Newspaper-App folder.');
+  return newest; // Returns null in direct-Sheet mode (no CSV files needed)
+}
+
+function getDeletedIdsSheet_() {
+  const ss = SpreadsheetApp.openById(CONFIG.DB_SHEET_ID);
+  let sheet = ss.getSheetByName(CONFIG.DELETED_TAB_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(CONFIG.DELETED_TAB_NAME);
+    sheet.appendRow(['article_id', 'deleted_at']);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function getDeletedIdsMap_() {
+  const sheet = getDeletedIdsSheet_();
+  const lastRow = sheet.getLastRow();
+  const map = {};
+  if (lastRow > 1) {
+    const vals = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (let i = 0; i < vals.length; i++) {
+      const id = String(vals[i][0] || '').trim();
+      if (id) map[id] = true;
+    }
+  }
+  return map;
+}
+
+function deleteArticlesOlderThan_(cutoffDateStr) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = getArticlesSheet_();
+    const lastRow = sheet.getLastRow();
+    if (lastRow <= 1) {
+      return { ok: true, deletedCount: 0, keptSavedCount: 0, cutoffDate: cutoffDateStr };
+    }
+
+    const values = sheet.getRange(2, 1, lastRow - 1, HEADERS.length).getValues();
+    const rowsToKeep = [];
+    const deletedRows = [];
+    const nowIso = new Date().toISOString();
+    let keptSavedCount = 0;
+
+    for (let i = 0; i < values.length; i++) {
+      const r = values[i];
+      const id = String(r[0] || '').trim();
+      const dateStr = r[1] instanceof Date
+        ? Utilities.formatDate(r[1], Session.getScriptTimeZone(), 'yyyy-MM-dd')
+        : String(r[1] || '').trim();
+      const status = normalizeStatus_(r[8]);
+
+      const isOlder = dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr) && dateStr < cutoffDateStr;
+      if (isOlder && status !== 'Saved') {
+        if (id) deletedRows.push([id, nowIso]);
+      } else {
+        if (isOlder && status === 'Saved') keptSavedCount++;
+        rowsToKeep.push(r);
+      }
+    }
+
+    if (deletedRows.length > 0) {
+      const delSheet = getDeletedIdsSheet_();
+      delSheet.getRange(delSheet.getLastRow() + 1, 1, deletedRows.length, 2).setValues(deletedRows);
+
+      // Rewrite Articles tab cleanly (preserves all headers & formatting)
+      sheet.getRange(2, 1, lastRow - 1, HEADERS.length).clearContent();
+      if (rowsToKeep.length > 0) {
+        sheet.getRange(2, 1, rowsToKeep.length, HEADERS.length).setValues(rowsToKeep);
+      }
+    }
+
+    const payload = getAllArticlesPayload_(null);
+    payload.deletedCount = deletedRows.length;
+    payload.keptSavedCount = keptSavedCount;
+    payload.cutoffDate = cutoffDateStr;
+    return payload;
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /**
@@ -96,8 +186,9 @@ function getArticlesSheet_() {
 /**
  * Parse rows from the master CSV (supports both raw text/csv and Google Sheet fallback).
  */
-function readMasterCsvRows_() {
-  const file = getCsvFile_();
+function readMasterCsvRows_(fileArg) {
+  const file = fileArg || getCsvFile_();
+  if (!file) return [];
   const mime = file.getMimeType();
   let rawRows = [];
 
@@ -183,13 +274,23 @@ function syncCsvToSheet() {
       }
     }
 
-    const csvRecords = readMasterCsvRows_();
+    const csvFile = getCsvFile_();
     const nowIso = new Date().toISOString();
+    if (!csvFile) {
+      return {
+        added: 0,
+        totalInCsv: 0,
+        mode: 'direct-sheet',
+        syncedAt: nowIso
+      };
+    }
+    const deletedIds = getDeletedIdsMap_();
+    const csvRecords = readMasterCsvRows_(csvFile);
     const rowsToAppend = [];
 
     for (let i = 0; i < csvRecords.length; i++) {
       const rec = csvRecords[i];
-      if (!existingIds[rec.article_id]) {
+      if (!existingIds[rec.article_id] && !deletedIds[rec.article_id]) {
         existingIds[rec.article_id] = true;
         rowsToAppend.push([
           rec.article_id,
@@ -215,6 +316,8 @@ function syncCsvToSheet() {
     return {
       added: rowsToAppend.length,
       totalInCsv: csvRecords.length,
+      csvFileId: csvFile.getId(),
+      csvFileName: csvFile.getName(),
       syncedAt: nowIso
     };
   } finally {
@@ -233,7 +336,7 @@ function getAllArticlesPayload_(syncMeta) {
   const categoriesSeen = {};
   const datesSet = [];
   const datesSeen = {};
-  const counts = { pending: 0, saved: 0, discarded: 0, total: 0 };
+  const counts = { pending: 0, saved: 0, discarded: 0, narratives: 0, total: 0 };
 
   if (lastRow > 1) {
     const values = sheet.getRange(2, 1, lastRow - 1, HEADERS.length).getValues();
@@ -257,7 +360,12 @@ function getAllArticlesPayload_(syncMeta) {
         datesSet.push(dateStr);
       }
 
+      const newspaperVal = String(r[2] || '').trim();
+      const storyGroupId = String(r[7] || '').trim();
+      const isNarrative = storyGroupId.indexOf('NAR-') === 0 || newspaperVal.indexOf('Living Narrative') === 0 || articleId.indexOf('NAR-') === 0;
+
       counts.total++;
+      if (isNarrative) counts.narratives++;
       if (status === 'Saved') counts.saved++;
       else if (status === 'Discarded') counts.discarded++;
       else counts.pending++;
@@ -265,12 +373,13 @@ function getAllArticlesPayload_(syncMeta) {
       articles.push({
         article_id: articleId,
         date: dateStr,
-        newspaper: String(r[2] || '').trim(),
+        newspaper: newspaperVal,
         category: category,
         headline: String(r[4] || '').trim(),
         summary: String(r[5] || '').trim(),
         full_text: String(r[6] || '').trim(),
-        story_group_id: String(r[7] || '').trim(),
+        story_group_id: storyGroupId,
+        is_narrative: isNarrative,
         status: status,
         updated_at: String(r[9] || '').trim()
       });
@@ -387,6 +496,19 @@ function doPost(e) {
     if (action === 'sync') {
       const syncMeta = syncCsvToSheet();
       return jsonResponse_(getAllArticlesPayload_(syncMeta));
+    }
+
+    if (action === 'deleteOlderThan') {
+      let cutoffDate = String(body.cutoffDate || '').trim();
+      if (!cutoffDate && body.daysAgo !== undefined) {
+        const d = new Date();
+        d.setDate(d.getDate() - Math.max(0, parseInt(body.daysAgo, 10) || 0));
+        cutoffDate = Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+      }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(cutoffDate)) {
+        return jsonResponse_({ ok: false, error: 'Invalid cutoffDate or daysAgo.' });
+      }
+      return jsonResponse_(deleteArticlesOlderThan_(cutoffDate));
     }
 
     return jsonResponse_({ ok: false, error: 'Unknown action: ' + action });

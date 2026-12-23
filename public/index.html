@@ -270,7 +270,8 @@
   <div id="fullTextModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4">
     <div class="bg-white dark:bg-zinc-900 w-full sm:max-w-2xl max-h-[92vh] rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-zinc-200 dark:border-zinc-800">
       <div class="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2 min-w-0">
+        <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+          <span id="modalNarrativeBadge" class="hidden items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200 shrink-0"><i data-lucide="book-open" class="w-3 h-3"></i> Living Narrative</span>
           <span id="modalCategory" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800 truncate"></span>
           <span id="modalMeta" class="text-xs text-zinc-500 dark:text-zinc-400 truncate"></span>
         </div>
@@ -286,12 +287,12 @@
       <div class="p-5 overflow-y-auto flex-1 space-y-4">
         <h2 id="modalHeadline" class="text-lg sm:text-xl font-bold leading-snug"></h2>
         <div class="p-3.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/50">
-          <div class="text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 mb-1">English Summary</div>
+          <div id="modalSummaryLabel" class="text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 mb-1">English Summary</div>
           <p id="modalSummary" class="text-sm text-zinc-800 dark:text-zinc-200 leading-relaxed"></p>
         </div>
         <div>
           <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Original Full Text</span>
+            <span id="modalFullTextLabel" class="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Original Full Text</span>
             <button id="btnCopyFullText" type="button"
               class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700 active:scale-95 transition">
               <i data-lucide="copy" class="w-3.5 h-3.5"></i>
@@ -422,10 +423,35 @@
         </div>
 
         <div class="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs space-y-1.5 text-zinc-600 dark:text-zinc-400">
-          <div class="font-bold text-zinc-800 dark:text-zinc-200">How Sync Works</div>
-          <p>1. Your daily newspaper workflow appends new rows to <code>My Projects/Newspaper-App/newspaper_articles.csv</code>.</p>
-          <p>2. Opening or refreshing this app triggers Apps Script to auto-sync new CSV rows into <strong>Newspaper App DB</strong> (Google Sheet).</p>
-          <p>3. Every Left/Right swipe updates the backing Google Sheet immediately and stays synced across phone and desktop.</p>
+          <div class="font-bold text-zinc-800 dark:text-zinc-200">How Sync &amp; Living Narratives Work</div>
+          <p>1. Daily newspapers and official documents/correspondence are saved directly into <strong>Newspaper App DB</strong> (tab <code>Articles</code>).</p>
+          <p>2. If a new item matches a past record (even if Discarded or Saved), it updates that card in place into an English <strong>Living Narrative</strong> and resurfaces it to Inbox.</p>
+          <p>3. Every Left/Right swipe updates the backing Google Sheet immediately across phone and desktop.</p>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/25 border border-rose-200/80 dark:border-rose-900/60 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-bold text-rose-900 dark:text-rose-200 flex items-center gap-1.5">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Clean Up Past Articles
+            </div>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">Saved Always Kept</span>
+          </div>
+          <p class="text-[11px] text-rose-800/80 dark:text-rose-200/80">Delete older Pending/Discarded articles by age. All Saved items are always preserved.</p>
+          <div class="flex flex-wrap gap-1.5" id="cleanupPresets">
+            <button type="button" data-days="3" class="cleanup-preset px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-rose-200 dark:border-rose-800 bg-white dark:bg-zinc-900 text-rose-700 dark:text-rose-300 hover:bg-rose-100">3+ days ago</button>
+            <button type="button" data-days="5" class="cleanup-preset px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-rose-200 dark:border-rose-800 bg-white dark:bg-zinc-900 text-rose-700 dark:text-rose-300 hover:bg-rose-100">5+ days ago</button>
+            <button type="button" data-days="7" class="cleanup-preset px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-rose-200 dark:border-rose-800 bg-white dark:bg-zinc-900 text-rose-700 dark:text-rose-300 hover:bg-rose-100">7+ days ago</button>
+            <button type="button" data-days="14" class="cleanup-preset px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-rose-200 dark:border-rose-800 bg-white dark:bg-zinc-900 text-rose-700 dark:text-rose-300 hover:bg-rose-100">14+ days ago</button>
+            <button type="button" data-days="30" class="cleanup-preset px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-rose-200 dark:border-rose-800 bg-white dark:bg-zinc-900 text-rose-700 dark:text-rose-300 hover:bg-rose-100">30+ days ago</button>
+          </div>
+          <div class="flex items-center gap-2 pt-0.5">
+            <label for="cleanupDateInput" class="text-[11px] font-medium text-zinc-600 dark:text-zinc-300 shrink-0">Delete before:</label>
+            <input id="cleanupDateInput" type="date" class="flex-1 px-2.5 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700" />
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-0.5">
+            <span id="cleanupPreview" class="text-[11px] font-medium text-zinc-600 dark:text-zinc-400">Pick a timeframe or date above.</span>
+            <button id="btnRunCleanup" type="button" disabled class="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed shrink-0">Delete Older</button>
+          </div>
         </div>
 
         <div class="flex items-center justify-between pt-1">
@@ -542,6 +568,7 @@
       articles: [],
       activeTab: 'Pending',
       selectedCategory: 'ALL',
+      onlyNarratives: false,
       selectedNewspaper: 'ALL',
       selectedDate: 'ALL',
       searchQuery: '',
@@ -602,6 +629,15 @@
     // =========================================================================
     // DATA HELPERS
     // =========================================================================
+    function isNarrativeCard(article) {
+      if (!article) return false;
+      if (article.is_narrative === true) return true;
+      const gid = String(article.story_group_id || '').trim();
+      const src = String(article.newspaper || '').trim();
+      const id = String(article.article_id || '').trim();
+      return gid.startsWith('NAR-') || src.startsWith('Living Narrative') || id.startsWith('NAR-');
+    }
+
     function getArticleById(id) {
       return state.articles.find(a => a.article_id === id) || null;
     }
@@ -623,7 +659,9 @@
       ['varanasi', 'kashi', 'banaras', 'वाराणसी', 'काशी', 'बनारस'],
       ['tender', 'tenders', 'auction', 'निविदा', 'नीलामी'],
       ['fog', 'कोहरा', 'कोहरे'],
-      ['yogi', 'cm', 'योगी', 'मुख्यमंत्री']
+      ['yogi', 'cm', 'योगी', 'मुख्यमंत्री'],
+      ['narrative', 'living', 'story', 'timeline', 'chronological'],
+      ['letter', 'circular', 'official', 'correspondence', 'memo', 'order']
     ];
 
     function expandSearchToken(tok) {
@@ -643,13 +681,19 @@
         article.newspaper,
         article.category,
         article.date,
+        article.story_group_id,
+        isNarrativeCard(article) ? 'living narrative story' : '',
         article.full_text
       ].map((v) => String(v || '')).join(' ').toLowerCase();
       return tokens.every(tok => expandSearchToken(tok).some(alias => hay.includes(alias)));
     }
 
     function extractNewspapers(raw) {
-      return String(raw || '')
+      const s = String(raw || '').trim();
+      if (!s) return [];
+      if (/^Living Narrative/i.test(s)) return ['Living Narrative'];
+      if (/^Official Doc/i.test(s)) return ['Official Doc'];
+      return s
         .split(';')
         .map(part => part.replace(/\s*\(p\.?\s*[^)]*\)\s*/gi, '').trim())
         .filter(Boolean);
@@ -670,13 +714,21 @@
 
     function getFilteredArticles(statusFilter) {
       const isSearching = Boolean(state.searchQuery.trim());
-      return state.articles.filter(a => {
+      const filtered = state.articles.filter(a => {
         if (statusFilter && !isSearching && a.status !== statusFilter) return false;
+        if (state.onlyNarratives && !isNarrativeCard(a)) return false;
         if (state.selectedCategory !== 'ALL' && a.category !== state.selectedCategory) return false;
         if (!matchesNewspaperFilter(a, state.selectedNewspaper)) return false;
         if (state.selectedDate !== 'ALL' && a.date !== state.selectedDate) return false;
         if (isSearching && !matchesSearchQuery(a, state.searchQuery)) return false;
         return true;
+      });
+      return filtered.slice().sort((a, b) => {
+        const dCmp = String(b.date || '').localeCompare(String(a.date || ''));
+        if (dCmp !== 0) return dCmp;
+        const narCmp = (isNarrativeCard(b) ? 1 : 0) - (isNarrativeCard(a) ? 1 : 0);
+        if (narCmp !== 0) return narCmp;
+        return String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
       });
     }
 
@@ -950,12 +1002,31 @@
         `;
       };
 
-      let html = makeRow('ALL', 'All Categories', tabItems.length);
+      const narCount = tabItems.filter((a) => isNarrativeCard(a)).length;
+      const narRow = `
+        <button type="button" id="chipOnlyNarratives"
+          class="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold flex items-center justify-between gap-2 transition border ${
+            state.onlyNarratives
+              ? 'bg-violet-600 text-white border-violet-600 dark:bg-violet-500 dark:text-white dark:border-violet-500'
+              : 'bg-violet-50/90 dark:bg-violet-950/50 text-violet-800 dark:text-violet-200 border-violet-200 dark:border-violet-800 hover:border-violet-400'
+          }">
+          <span class="inline-flex items-center gap-1.5 truncate"><i data-lucide="book-open" class="w-3.5 h-3.5 shrink-0"></i> Living Narratives</span>
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] shrink-0 ${state.onlyNarratives ? 'bg-white/20' : 'bg-violet-100 dark:bg-violet-900/60'}">${narCount}</span>
+        </button>
+      `;
+
+      let html = makeRow('ALL', 'All Categories', tabItems.length) + narRow;
       cats.forEach((c) => {
-        const cnt = tabItems.filter((a) => a.category === c).length;
+        const cnt = tabItems.filter((a) => (!state.onlyNarratives || isNarrativeCard(a)) && a.category === c).length;
         html += makeRow(c, c, cnt);
       });
       chipsEl.innerHTML = html;
+
+      document.getElementById('chipOnlyNarratives')?.addEventListener('click', () => {
+        state.onlyNarratives = !state.onlyNarratives;
+        renderAll();
+        toggleCategorySidebar(false);
+      });
 
       chipsEl.querySelectorAll('.cat-chip').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -966,7 +1037,8 @@
       });
 
       const dot = document.getElementById('catEdgeDot');
-      if (dot) dot.classList.toggle('hidden', state.selectedCategory === 'ALL');
+      if (dot) dot.classList.toggle('hidden', state.selectedCategory === 'ALL' && !state.onlyNarratives);
+      lucide.createIcons();
     }
 
     async function copyTextToClipboard(text) {
@@ -1008,6 +1080,7 @@
     function updateFilterActiveDot() {
       const active =
         state.selectedCategory !== 'ALL' ||
+        state.onlyNarratives ||
         state.selectedNewspaper !== 'ALL' ||
         state.selectedDate !== 'ALL' ||
         state.searchQuery.trim() !== '';
@@ -1039,10 +1112,10 @@
             </div>
             <h2 class="text-lg font-bold">Inbox Cleared!</h2>
             <p class="text-sm text-zinc-500 dark:text-zinc-400 max-w-xs mx-auto">
-              No pending articles match your current filters. Sync for new CSV updates or check your Saved tab.
+              No pending items match your current filters. Refresh from Google Sheet or check your Saved tab.
             </p>
             <div class="pt-2 flex items-center justify-center gap-2">
-              <button type="button" id="btnEmptySync" class="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-900 text-white dark:bg-amber-500 dark:text-zinc-950">Sync CSV</button>
+              <button type="button" id="btnEmptySync" class="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-900 text-white dark:bg-amber-500 dark:text-zinc-950">Refresh Sheet</button>
               <button type="button" id="btnEmptyResetFilters" class="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200">Reset Filters</button>
             </div>
           </div>
@@ -1050,6 +1123,7 @@
         document.getElementById('btnEmptySync').addEventListener('click', () => fetchFromBackend(true));
         document.getElementById('btnEmptyResetFilters').addEventListener('click', () => {
           state.selectedCategory = 'ALL';
+          state.onlyNarratives = false;
           state.selectedNewspaper = 'ALL';
           state.selectedDate = 'ALL';
           state.searchQuery = '';
@@ -1102,8 +1176,13 @@
         </button>
       ` : '';
 
+      const topIsNar = isNarrativeCard(top);
+      const topNarPill = topIsNar
+        ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200"><i data-lucide="book-open" class="w-3 h-3"></i> Living Narrative</span>'
+        : '';
+
       html += `
-        <article id="activeCard" data-id="${escapeHtml(top.article_id)}" class="swipe-card relative z-10 w-full bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200/90 dark:border-zinc-800 shadow-xl p-5 sm:p-6 flex flex-col justify-between min-h-[420px] sm:min-h-[455px] cursor-grab">
+        <article id="activeCard" data-id="${escapeHtml(top.article_id)}" class="swipe-card relative z-10 w-full bg-white dark:bg-zinc-900 rounded-3xl border ${topIsNar ? 'border-violet-300 dark:border-violet-800 ring-1 ring-violet-200/70 dark:ring-violet-900/50' : 'border-zinc-200/90 dark:border-zinc-800'} shadow-xl p-5 sm:p-6 flex flex-col justify-between min-h-[420px] sm:min-h-[455px] cursor-grab">
           <!-- Directional Overlay Stamps -->
           <div id="stampSave" class="stamp absolute top-6 left-5 z-20 px-3.5 py-1 rounded-xl border-4 border-emerald-500 text-emerald-600 dark:text-emerald-400 font-black text-xl tracking-widest -rotate-12 bg-white/90 dark:bg-zinc-900/90">SAVE</div>
           <div id="stampDiscard" class="stamp absolute top-6 right-5 z-20 px-3.5 py-1 rounded-xl border-4 border-rose-500 text-rose-600 dark:text-rose-400 font-black text-xl tracking-widest rotate-12 bg-white/90 dark:bg-zinc-900/90">DISCARD</div>
@@ -1112,7 +1191,10 @@
           <div class="space-y-3.5">
             <!-- Top Metadata Row -->
             <div class="flex items-start justify-between gap-2">
-              <span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold ${getCategoryStyle(top.category)}">${escapeHtml(top.category)}</span>
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${topNarPill}
+                <span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold ${getCategoryStyle(top.category)}">${escapeHtml(top.category)}</span>
+              </div>
               <span class="text-[11px] font-semibold text-zinc-400 dark:text-zinc-500 shrink-0">${pending.length} left</span>
             </div>
 
@@ -1135,9 +1217,9 @@
 
           <div class="pt-5 space-y-2.5">
             ${similarBanner}
-            <button type="button" id="btnCardReadFull" class="w-full py-2.5 px-4 rounded-2xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 text-xs sm:text-sm font-semibold hover:opacity-90 active:scale-[0.99] transition flex items-center justify-center gap-2">
-              <i data-lucide="file-text" class="w-4 h-4"></i>
-              <span>Read Full Text (Original Language)</span>
+            <button type="button" id="btnCardReadFull" class="w-full py-2.5 px-4 rounded-2xl ${topIsNar ? 'bg-violet-700 dark:bg-violet-500 text-white' : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950'} text-xs sm:text-sm font-semibold hover:opacity-90 active:scale-[0.99] transition flex items-center justify-center gap-2">
+              <i data-lucide="${topIsNar ? 'book-open' : 'file-text'}" class="w-4 h-4"></i>
+              <span>${topIsNar ? 'Read Chronological Narrative' : 'Read Full Text (Original Language)'}</span>
             </button>
           </div>
         </article>
@@ -1228,10 +1310,16 @@
             : `<button type="button" data-action="pending" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 hover:bg-amber-200">Restore to Inbox</button>
                <button type="button" data-action="save" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-200">Save</button>`);
 
+        const itemIsNar = isNarrativeCard(item);
+        const narBadge = itemIsNar
+          ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200"><i data-lucide="book-open" class="w-3 h-3"></i> Living Narrative</span>'
+          : '';
+
         return `
-          <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 shadow-xs space-y-2.5">
+          <div class="bg-white dark:bg-zinc-900 rounded-2xl border ${itemIsNar ? 'border-violet-300 dark:border-violet-800' : 'border-zinc-200 dark:border-zinc-800'} p-4 shadow-xs space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-1.5 flex-wrap">
+                ${narBadge}
                 <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${getCategoryStyle(item.category)}">${escapeHtml(item.category)}</span>
                 ${statusBadge}
               </div>
@@ -1240,7 +1328,7 @@
             <h3 class="text-base font-bold leading-snug">${escapeHtml(item.headline)}</h3>
             <p class="text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">${escapeHtml(item.summary)}</p>
             <div class="pt-1 flex flex-wrap items-center gap-2">
-              <button type="button" data-action="read" data-id="${escapeHtml(item.article_id)}" class="px-3 py-1 rounded-lg text-[11px] font-semibold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900">Read Full Text</button>
+              <button type="button" data-action="read" data-id="${escapeHtml(item.article_id)}" class="px-3 py-1 rounded-lg text-[11px] font-semibold ${itemIsNar ? 'bg-violet-700 text-white dark:bg-violet-500' : 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'}">${itemIsNar ? 'Read Narrative' : 'Read Full Text'}</button>
               ${simBtn}
               <div class="flex items-center gap-1.5 ml-auto">${actionBtns}</div>
             </div>
@@ -1387,9 +1475,32 @@
       document.getElementById('modalHeadline').textContent = article.headline;
       document.getElementById('modalSummary').textContent = article.summary;
 
+      const isNar = isNarrativeCard(article);
+      const narBadgeEl = document.getElementById('modalNarrativeBadge');
+      if (narBadgeEl) {
+        narBadgeEl.classList.toggle('hidden', !isNar);
+        narBadgeEl.classList.toggle('inline-flex', isNar);
+      }
+      const sumLabelEl = document.getElementById('modalSummaryLabel');
+      if (sumLabelEl) sumLabelEl.textContent = isNar ? 'Latest Update Summary' : 'English Summary';
+      const bodyLabelEl = document.getElementById('modalFullTextLabel');
+      if (bodyLabelEl) bodyLabelEl.textContent = isNar ? 'Chronological Narrative (English)' : 'Original Full Text';
+
       const fullEl = document.getElementById('modalFullText');
-      fullEl.textContent = article.full_text || 'No full text stored for this entry.';
+      const rawBody = article.full_text || 'No full text stored for this entry.';
+      if (isNar) {
+        const paras = rawBody.split(/\n\n+/).map(p => p.trim()).filter(Boolean);
+        fullEl.innerHTML = paras.map(p => {
+          if (/^(Discrepancy|Note):/i.test(p)) {
+            return '<div class="my-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-200 font-sans text-sm leading-relaxed">' + escapeHtml(p) + '</div>';
+          }
+          return '<p class="mb-3.5 last:mb-0">' + escapeHtml(p).replace(/\n/g, '<br>') + '</p>';
+        }).join('');
+      } else {
+        fullEl.textContent = rawBody;
+      }
       fullEl.style.fontSize = state.fontSizePx + 'px';
+      lucide.createIcons();
 
       const siblings = getSiblingArticles(article);
       const btnSim = document.getElementById('btnModalSimilar');
@@ -1523,9 +1634,102 @@
     // =========================================================================
     // SETTINGS, THEME & TOAST
     // =========================================================================
+    function getCutoffDateFromDays(days) {
+      const d = new Date();
+      d.setDate(d.getDate() - days);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function updateCleanupPreview() {
+      const input = document.getElementById('cleanupDateInput');
+      const preview = document.getElementById('cleanupPreview');
+      const btn = document.getElementById('btnRunCleanup');
+      if (!input || !preview || !btn) return;
+      const cutoff = input.value;
+      if (!cutoff) {
+        preview.textContent = 'Pick a timeframe or date above.';
+        btn.disabled = true;
+        return;
+      }
+      let toDelete = 0;
+      let savedKept = 0;
+      state.articles.forEach(a => {
+        if (a.date && a.date < cutoff) {
+          if (a.status === 'Saved') savedKept++;
+          else toDelete++;
+        }
+      });
+      preview.textContent = `Delete ${toDelete} non-saved • Keep ${savedKept} saved (before ${cutoff})`;
+      btn.disabled = toDelete === 0;
+    }
+
+    async function runCleanupOlderArticles() {
+      const input = document.getElementById('cleanupDateInput');
+      const btn = document.getElementById('btnRunCleanup');
+      const cutoffDate = input ? input.value : '';
+      if (!cutoffDate) return;
+
+      const toDeleteCount = state.articles.filter(a => a.date && a.date < cutoffDate && a.status !== 'Saved').length;
+      if (toDeleteCount === 0) {
+        showToast('No non-saved articles older than ' + cutoffDate);
+        return;
+      }
+      if (!confirm(`Delete ${toDeleteCount} non-saved article(s) dated before ${cutoffDate}?\n\nAll Saved articles will be kept.`)) {
+        return;
+      }
+
+      if (state.apiUrl && state.isLive) {
+        btn.disabled = true;
+        btn.textContent = 'Deleting...';
+        try {
+          const res = await fetch(state.apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'deleteOlderThan', cutoffDate: cutoffDate, key: state.apiKey })
+          });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || 'Cleanup failed');
+          state.articles = Array.isArray(data.articles) ? data.articles : state.articles.filter(a => !(a.date && a.date < cutoffDate && a.status !== 'Saved'));
+          state.undoStack = [];
+          renderAll();
+          updateCleanupPreview();
+          showToast(`Deleted ${data.deletedCount} old article(s) • Kept ${data.keptSavedCount} saved`);
+        } catch (err) {
+          showToast('Cleanup error: ' + (err.message || 'Check Apps Script deployment'));
+        } finally {
+          btn.textContent = 'Delete Older';
+          updateCleanupPreview();
+        }
+      } else {
+        const kept = [];
+        let deletedCount = 0;
+        let keptSavedCount = 0;
+        state.articles.forEach(a => {
+          if (a.date && a.date < cutoffDate && a.status !== 'Saved') deletedCount++;
+          else {
+            if (a.date && a.date < cutoffDate && a.status === 'Saved') keptSavedCount++;
+            kept.push(a);
+          }
+        });
+        state.articles = kept;
+        state.undoStack = [];
+        renderAll();
+        updateCleanupPreview();
+        showToast(`Demo: Deleted ${deletedCount} • Kept ${keptSavedCount} saved`);
+      }
+    }
+
     function openSettingsModal() {
       document.getElementById('inputApiUrl').value = state.apiUrl;
       document.getElementById('inputApiKey').value = state.apiKey;
+      const cleanupInput = document.getElementById('cleanupDateInput');
+      if (cleanupInput && !cleanupInput.value) {
+        cleanupInput.value = getCutoffDateFromDays(7);
+      }
+      updateCleanupPreview();
       const m = document.getElementById('settingsModal');
       m.classList.remove('hidden');
       m.classList.add('flex');
@@ -1898,6 +2102,17 @@
         closeSettingsModal();
         fetchFromBackend(false);
       });
+      document.querySelectorAll('.cleanup-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const days = parseInt(btn.dataset.days, 10) || 7;
+          const inp = document.getElementById('cleanupDateInput');
+          if (inp) inp.value = getCutoffDateFromDays(days);
+          updateCleanupPreview();
+        });
+      });
+      document.getElementById('cleanupDateInput')?.addEventListener('change', updateCleanupPreview);
+      document.getElementById('btnRunCleanup')?.addEventListener('click', runCleanupOlderArticles);
+
       document.getElementById('btnLoadDemo').addEventListener('click', () => {
         state.apiUrl = '';
         state.apiKey = '';
