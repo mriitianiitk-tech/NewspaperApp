@@ -11,6 +11,9 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-180.png" />
   <title>Newspaper App — Daily News Swipe Reader</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;0,7..72,600;1,7..72,400&family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Sans+Devanagari:wght@400;500;600&family=Noto+Serif+Devanagari:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script>
@@ -20,7 +23,7 @@
         extend: {
           fontFamily: {
             sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Noto Sans Devanagari', 'sans-serif'],
-            serif: ['Georgia', 'Cambria', 'Noto Serif Devanagari', 'serif']
+            serif: ['Crimson Pro', 'Noto Serif Devanagari', 'Georgia', 'serif']
           }
         }
       }
@@ -55,9 +58,29 @@
     .drawer-sheet {
       transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
     }
+    :root {
+      --reader-font: 'Crimson Pro', 'Noto Serif Devanagari', Georgia, serif;
+      --reader-size: 18px;
+      --reader-lh: 1.75;
+      --reader-para-gap: 0.95em;
+      --reader-ls: 0em;
+      --reader-align: left;
+    }
     .full-text-body {
       white-space: pre-wrap;
-      line-height: 1.8;
+      font-family: var(--reader-font);
+      font-size: var(--reader-size);
+      line-height: var(--reader-lh);
+      letter-spacing: var(--reader-ls);
+      text-align: var(--reader-align);
+      hyphens: auto;
+    }
+    .full-text-body p {
+      margin-top: 0;
+      margin-bottom: var(--reader-para-gap);
+    }
+    .full-text-body p:last-child {
+      margin-bottom: 0;
     }
 
     /* Safe-area padding for notched devices / standalone PWA */
@@ -299,7 +322,7 @@
               <span id="copyFullTextLabel">Copy</span>
             </button>
           </div>
-          <div id="modalFullText" class="full-text-body text-zinc-800 dark:text-zinc-200 font-serif text-base"></div>
+          <div id="modalFullText" class="full-text-body text-zinc-800 dark:text-zinc-200"></div>
         </div>
       </div>
 
@@ -391,6 +414,86 @@
               <button type="button" data-dark-l="7" class="dark-preset py-1 rounded-lg text-[10px] font-semibold bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700">Midnight</button>
               <button type="button" data-dark-l="13" class="dark-preset py-1 rounded-lg text-[10px] font-semibold bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700">Slate</button>
               <button type="button" data-dark-l="20" class="dark-preset py-1 rounded-lg text-[10px] font-semibold bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700">Charcoal</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Reading Typography (Applies to Narratives & Full-Text Articles) -->
+        <div class="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200 dark:border-zinc-800 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="text-xs font-bold text-zinc-800 dark:text-zinc-200">Reading Typography</span>
+              <p class="text-[10px] text-zinc-500 dark:text-zinc-400">Applies to chronological narratives &amp; full-text articles</p>
+            </div>
+            <button id="btnResetTypography" type="button" class="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-700">
+              Reset
+            </button>
+          </div>
+
+          <!-- Font Family Picker -->
+          <div class="space-y-1.5">
+            <label class="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">Font Family</label>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              <button type="button" data-reader-font="crimson" style="font-family: 'Crimson Pro', serif;" class="reader-font-opt py-1.5 px-2 rounded-lg text-xs font-medium bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 truncate">Crimson Pro</button>
+              <button type="button" data-reader-font="literata" style="font-family: 'Literata', serif;" class="reader-font-opt py-1.5 px-2 rounded-lg text-xs font-medium bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 truncate">Literata</button>
+              <button type="button" data-reader-font="lora" style="font-family: 'Lora', serif;" class="reader-font-opt py-1.5 px-2 rounded-lg text-xs font-medium bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 truncate">Lora</button>
+              <button type="button" data-reader-font="sourceserif" style="font-family: 'Source Serif 4', serif;" class="reader-font-opt py-1.5 px-2 rounded-lg text-xs font-medium bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 truncate">Source Serif 4</button>
+              <button type="button" data-reader-font="inter" style="font-family: 'Inter', sans-serif;" class="reader-font-opt py-1.5 px-2 rounded-lg text-xs font-medium bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 truncate">Inter</button>
+            </div>
+          </div>
+
+          <!-- Font Size & Line Height -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[11px]">
+                <label for="readerFontSizeSlider" class="font-semibold text-zinc-600 dark:text-zinc-400">Font Size</label>
+                <span id="readerFontSizeVal" class="font-mono text-zinc-700 dark:text-zinc-300">18px</span>
+              </div>
+              <input id="readerFontSizeSlider" type="range" min="14" max="24" step="1" value="18" class="w-full accent-amber-500 cursor-pointer" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[11px]">
+                <label for="readerLineHeightSlider" class="font-semibold text-zinc-600 dark:text-zinc-400">Line Height</label>
+                <span id="readerLineHeightVal" class="font-mono text-zinc-700 dark:text-zinc-300">1.75</span>
+              </div>
+              <input id="readerLineHeightSlider" type="range" min="1.4" max="2.2" step="0.05" value="1.75" class="w-full accent-amber-500 cursor-pointer" />
+            </div>
+          </div>
+
+          <!-- Paragraph Spacing & Letter Spacing -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[11px]">
+                <label for="readerParaGapSlider" class="font-semibold text-zinc-600 dark:text-zinc-400">Paragraph Spacing</label>
+                <span id="readerParaGapVal" class="font-mono text-zinc-700 dark:text-zinc-300">0.95em</span>
+              </div>
+              <input id="readerParaGapSlider" type="range" min="0.5" max="1.8" step="0.05" value="0.95" class="w-full accent-amber-500 cursor-pointer" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[11px]">
+                <label for="readerLetterSpacingSlider" class="font-semibold text-zinc-600 dark:text-zinc-400">Letter Spacing</label>
+                <span id="readerLetterSpacingVal" class="font-mono text-zinc-700 dark:text-zinc-300">0.000em</span>
+              </div>
+              <input id="readerLetterSpacingSlider" type="range" min="-0.02" max="0.08" step="0.005" value="0" class="w-full accent-amber-500 cursor-pointer" />
+            </div>
+          </div>
+
+          <!-- Text Alignment Toggle -->
+          <div class="flex items-center justify-between gap-2 pt-0.5">
+            <span class="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">Text Alignment</span>
+            <div class="inline-flex rounded-lg border border-zinc-200 dark:border-zinc-700 overflow-hidden bg-white dark:bg-zinc-900">
+              <button type="button" data-reader-align="left" class="reader-align-opt px-3 py-1 text-[11px] font-semibold">Left</button>
+              <button type="button" data-reader-align="justify" class="reader-align-opt px-3 py-1 text-[11px] font-semibold border-l border-zinc-200 dark:border-zinc-700">Justified</button>
+            </div>
+          </div>
+
+          <!-- Live Typography Preview -->
+          <div class="p-2.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 max-h-32 overflow-y-auto">
+            <div id="readerTypoPreview" class="full-text-body text-zinc-800 dark:text-zinc-200">
+              <p>On 22 December, dense fog slowed arrivals across Varanasi as key projects were inaugurated on schedule.</p>
+              <p>वाराणसी में घने कोहरे के बीच रेल संचालन और प्रमुख कार्यक्रमों की ताज़ा जानकारी।</p>
             </div>
           </div>
         </div>
@@ -554,7 +657,12 @@
       API_KEY: 'newspaper_app_gas_key_v1',
       THEME: 'newspaper_app_theme_v1',
       FONT_SIZE: 'newspaper_app_font_v1',
-      DARK_LIGHTNESS: 'newspaper_app_dark_l_v1'
+      DARK_LIGHTNESS: 'newspaper_app_dark_l_v1',
+      READER_FONT: 'newspaper_app_reader_font_v1',
+      READER_LH: 'newspaper_app_reader_lh_v1',
+      READER_PARA_GAP: 'newspaper_app_reader_paragap_v1',
+      READER_LS: 'newspaper_app_reader_ls_v1',
+      READER_ALIGN: 'newspaper_app_reader_align_v1'
     };
 
     const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbyXTiVoIZ1k29zihmtRA4p6DCm3g8KmtmMxyPY_cJVdY-1hQ89ftv0RQ4Wd3LJjJAQhDA/exec';
@@ -576,7 +684,12 @@
       modalArticleId: null,
       similarGroupId: null,
       similarCurrentId: null,
-      fontSizePx: 16,
+      fontSizePx: 18,
+      readerFont: 'crimson',
+      readerLineHeight: 1.75,
+      readerParaGap: 0.95,
+      readerLetterSpacing: 0,
+      readerAlign: 'left',
       darkLightness: 7,
       toastTimer: null,
       isSyncing: false
@@ -1488,18 +1601,19 @@
 
       const fullEl = document.getElementById('modalFullText');
       const rawBody = article.full_text || 'No full text stored for this entry.';
+      const paras = rawBody.split(/\n\n+/).map(p => p.trim()).filter(Boolean);
       if (isNar) {
-        const paras = rawBody.split(/\n\n+/).map(p => p.trim()).filter(Boolean);
         fullEl.innerHTML = paras.map(p => {
           if (/^(Discrepancy|Note):/i.test(p)) {
-            return '<div class="my-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-200 font-sans text-sm leading-relaxed">' + escapeHtml(p) + '</div>';
+            return '<div class="my-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-200 font-sans text-sm leading-relaxed text-left">' + escapeHtml(p) + '</div>';
           }
-          return '<p class="mb-3.5 last:mb-0">' + escapeHtml(p).replace(/\n/g, '<br>') + '</p>';
+          return '<p>' + escapeHtml(p).replace(/\n/g, '<br>') + '</p>';
         }).join('');
       } else {
-        fullEl.textContent = rawBody;
+        fullEl.innerHTML = paras.length > 0
+          ? paras.map(p => '<p>' + escapeHtml(p).replace(/\n/g, '<br>') + '</p>').join('')
+          : '<p>' + escapeHtml(rawBody) + '</p>';
       }
-      fullEl.style.fontSize = state.fontSizePx + 'px';
       lucide.createIcons();
 
       const siblings = getSiblingArticles(article);
@@ -1563,7 +1677,7 @@
             <p class="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">${escapeHtml(item.summary)}</p>
             <details class="group">
               <summary class="cursor-pointer text-xs font-semibold text-indigo-600 dark:text-indigo-400 select-none">Show Original Full Text</summary>
-              <div class="mt-2 pt-2 border-t border-zinc-100 dark:border-zinc-800 full-text-body font-serif text-sm text-zinc-800 dark:text-zinc-200">${escapeHtml(item.full_text)}</div>
+              <div class="mt-2 pt-2 border-t border-zinc-100 dark:border-zinc-800 full-text-body text-zinc-800 dark:text-zinc-200">${escapeHtml(item.full_text)}</div>
             </details>
             <div class="flex items-center gap-2 pt-1">
               <button type="button" data-sim-act="Saved" data-id="${escapeHtml(item.article_id)}" class="px-3 py-1 rounded-lg text-[11px] font-semibold bg-emerald-600 text-white hover:bg-emerald-700">Save</button>
@@ -1752,6 +1866,92 @@
       return `#${f(0)}${f(8)}${f(4)}`;
     }
 
+    const READER_FONT_STACKS = {
+      crimson: "'Crimson Pro', 'Noto Serif Devanagari', Georgia, serif",
+      literata: "'Literata', 'Noto Serif Devanagari', Georgia, serif",
+      lora: "'Lora', 'Noto Serif Devanagari', Georgia, serif",
+      sourceserif: "'Source Serif 4', 'Noto Serif Devanagari', Georgia, serif",
+      inter: "'Inter', 'Noto Sans Devanagari', system-ui, sans-serif"
+    };
+
+    const READER_TYPO_DEFAULTS = {
+      font: 'crimson',
+      size: 18,
+      lh: 1.75,
+      paraGap: 0.95,
+      ls: 0,
+      align: 'left'
+    };
+
+    function applyReaderTypography(opts = {}) {
+      if (opts.font && READER_FONT_STACKS[opts.font]) state.readerFont = opts.font;
+      if (opts.size !== undefined) state.fontSizePx = Math.max(14, Math.min(24, Math.round(Number(opts.size) || 18)));
+      if (opts.lh !== undefined) state.readerLineHeight = Math.max(1.4, Math.min(2.2, Number(opts.lh) || 1.75));
+      if (opts.paraGap !== undefined) state.readerParaGap = Math.max(0.5, Math.min(1.8, Number(opts.paraGap) || 0.95));
+      if (opts.ls !== undefined) {
+        const parsedLs = Number(opts.ls);
+        state.readerLetterSpacing = Number.isNaN(parsedLs) ? 0 : Math.max(-0.02, Math.min(0.08, parsedLs));
+      }
+      if (opts.align === 'left' || opts.align === 'justify') state.readerAlign = opts.align;
+
+      safeSetStorage(STORAGE_KEYS.READER_FONT, state.readerFont);
+      safeSetStorage(STORAGE_KEYS.FONT_SIZE, String(state.fontSizePx));
+      safeSetStorage(STORAGE_KEYS.READER_LH, String(state.readerLineHeight));
+      safeSetStorage(STORAGE_KEYS.READER_PARA_GAP, String(state.readerParaGap));
+      safeSetStorage(STORAGE_KEYS.READER_LS, String(state.readerLetterSpacing));
+      safeSetStorage(STORAGE_KEYS.READER_ALIGN, state.readerAlign);
+
+      const root = document.documentElement.style;
+      root.setProperty('--reader-font', READER_FONT_STACKS[state.readerFont] || READER_FONT_STACKS.crimson);
+      root.setProperty('--reader-size', state.fontSizePx + 'px');
+      root.setProperty('--reader-lh', state.readerLineHeight.toFixed(2));
+      root.setProperty('--reader-para-gap', state.readerParaGap.toFixed(2) + 'em');
+      root.setProperty('--reader-ls', state.readerLetterSpacing.toFixed(3) + 'em');
+      root.setProperty('--reader-align', state.readerAlign);
+
+      // Sync modal full text inline font-size if open
+      const modalFt = document.getElementById('modalFullText');
+      if (modalFt) modalFt.style.fontSize = '';
+
+      // Sync Settings controls
+      const sizeSlider = document.getElementById('readerFontSizeSlider');
+      const sizeVal = document.getElementById('readerFontSizeVal');
+      if (sizeSlider) sizeSlider.value = String(state.fontSizePx);
+      if (sizeVal) sizeVal.textContent = state.fontSizePx + 'px';
+
+      const lhSlider = document.getElementById('readerLineHeightSlider');
+      const lhVal = document.getElementById('readerLineHeightVal');
+      if (lhSlider) lhSlider.value = String(state.readerLineHeight);
+      if (lhVal) lhVal.textContent = state.readerLineHeight.toFixed(2);
+
+      const gapSlider = document.getElementById('readerParaGapSlider');
+      const gapVal = document.getElementById('readerParaGapVal');
+      if (gapSlider) gapSlider.value = String(state.readerParaGap);
+      if (gapVal) gapVal.textContent = state.readerParaGap.toFixed(2) + 'em';
+
+      const lsSlider = document.getElementById('readerLetterSpacingSlider');
+      const lsVal = document.getElementById('readerLetterSpacingVal');
+      if (lsSlider) lsSlider.value = String(state.readerLetterSpacing);
+      if (lsVal) lsVal.textContent = (state.readerLetterSpacing >= 0 ? '' : '') + state.readerLetterSpacing.toFixed(3) + 'em';
+
+      document.querySelectorAll('.reader-font-opt').forEach((btn) => {
+        const active = btn.dataset.readerFont === state.readerFont;
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-amber-500', active);
+        btn.classList.toggle('border-amber-500', active);
+        btn.classList.toggle('bg-amber-50', active);
+        btn.classList.toggle('dark:bg-amber-950/40', active);
+      });
+
+      document.querySelectorAll('.reader-align-opt').forEach((btn) => {
+        const active = btn.dataset.readerAlign === state.readerAlign;
+        btn.classList.toggle('bg-amber-500', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('text-zinc-700', !active);
+        btn.classList.toggle('dark:text-zinc-300', !active);
+      });
+    }
+
     function applyDarkLightness(level) {
       const l = Math.max(0, Math.min(20, Number(level) || 0));
       state.darkLightness = l;
@@ -1919,7 +2119,14 @@
     function init() {
       state.apiUrl = safeGetStorage(STORAGE_KEYS.API_URL, '') || DEFAULT_API_URL;
       state.apiKey = safeGetStorage(STORAGE_KEYS.API_KEY, '');
-      state.fontSizePx = parseInt(safeGetStorage(STORAGE_KEYS.FONT_SIZE, '16'), 10) || 16;
+      applyReaderTypography({
+        font: safeGetStorage(STORAGE_KEYS.READER_FONT, READER_TYPO_DEFAULTS.font),
+        size: parseInt(safeGetStorage(STORAGE_KEYS.FONT_SIZE, String(READER_TYPO_DEFAULTS.size)), 10) || READER_TYPO_DEFAULTS.size,
+        lh: parseFloat(safeGetStorage(STORAGE_KEYS.READER_LH, String(READER_TYPO_DEFAULTS.lh))) || READER_TYPO_DEFAULTS.lh,
+        paraGap: parseFloat(safeGetStorage(STORAGE_KEYS.READER_PARA_GAP, String(READER_TYPO_DEFAULTS.paraGap))) || READER_TYPO_DEFAULTS.paraGap,
+        ls: parseFloat(safeGetStorage(STORAGE_KEYS.READER_LS, String(READER_TYPO_DEFAULTS.ls))),
+        align: safeGetStorage(STORAGE_KEYS.READER_ALIGN, READER_TYPO_DEFAULTS.align)
+      });
 
       const savedDarkL = parseInt(safeGetStorage(STORAGE_KEYS.DARK_LIGHTNESS, '7'), 10);
       applyDarkLightness(Number.isNaN(savedDarkL) ? 7 : savedDarkL);
@@ -2042,14 +2249,34 @@
         if (e.target.id === 'fullTextModal') closeFullTextModal();
       });
       document.getElementById('btnFontMinus').addEventListener('click', () => {
-        state.fontSizePx = Math.max(13, state.fontSizePx - 1);
-        safeSetStorage(STORAGE_KEYS.FONT_SIZE, String(state.fontSizePx));
-        document.getElementById('modalFullText').style.fontSize = state.fontSizePx + 'px';
+        applyReaderTypography({ size: Math.max(14, state.fontSizePx - 1) });
       });
       document.getElementById('btnFontPlus').addEventListener('click', () => {
-        state.fontSizePx = Math.min(24, state.fontSizePx + 1);
-        safeSetStorage(STORAGE_KEYS.FONT_SIZE, String(state.fontSizePx));
-        document.getElementById('modalFullText').style.fontSize = state.fontSizePx + 'px';
+        applyReaderTypography({ size: Math.min(24, state.fontSizePx + 1) });
+      });
+
+      // Reading Typography controls in Settings
+      document.querySelectorAll('.reader-font-opt').forEach((btn) => {
+        btn.addEventListener('click', () => applyReaderTypography({ font: btn.dataset.readerFont }));
+      });
+      document.getElementById('readerFontSizeSlider').addEventListener('input', (e) => {
+        applyReaderTypography({ size: e.target.value });
+      });
+      document.getElementById('readerLineHeightSlider').addEventListener('input', (e) => {
+        applyReaderTypography({ lh: e.target.value });
+      });
+      document.getElementById('readerParaGapSlider').addEventListener('input', (e) => {
+        applyReaderTypography({ paraGap: e.target.value });
+      });
+      document.getElementById('readerLetterSpacingSlider').addEventListener('input', (e) => {
+        applyReaderTypography({ ls: e.target.value });
+      });
+      document.querySelectorAll('.reader-align-opt').forEach((btn) => {
+        btn.addEventListener('click', () => applyReaderTypography({ align: btn.dataset.readerAlign }));
+      });
+      document.getElementById('btnResetTypography').addEventListener('click', () => {
+        applyReaderTypography(READER_TYPO_DEFAULTS);
+        showToast('Typography reset to Crimson Pro defaults');
       });
       document.getElementById('btnModalDiscard').addEventListener('click', () => {
         const id = state.modalArticleId;
