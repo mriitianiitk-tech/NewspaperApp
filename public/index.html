@@ -156,6 +156,10 @@
       </div>
 
       <div class="flex items-center gap-1 shrink-0">
+        <button id="btnInboxModeToggle" type="button" title="Switch between Swipe Mode and Live Scrolling Feed" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-zinc-200/80 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-300/70 dark:hover:bg-zinc-700 transition">
+          <span id="inboxModeIconWrap"><i data-lucide="list" class="w-3.5 h-3.5"></i></span>
+          <span id="inboxModeLabel">Feed</span>
+        </button>
         <button id="btnUndoTop" type="button" title="Undo last swipe (Z)" class="hidden items-center justify-center p-1.5 rounded-lg bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200 hover:bg-amber-200 transition">
           <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
         </button>
@@ -189,6 +193,10 @@
         <button type="button" data-tab="Discarded" class="tab-btn">
           <span>Discarded</span>
           <span id="badgeDiscarded" class="px-1.5 py-0.2 text-[10px] rounded-full opacity-80">0</span>
+        </button>
+        <button type="button" data-tab="Timeline" class="tab-btn">
+          <span>Timeline</span>
+          <span id="badgeTimeline" class="px-1.5 py-0.2 text-[10px] rounded-full opacity-80">0</span>
         </button>
       </div>
     </div>
@@ -258,6 +266,9 @@
 
     <!-- SAVED / DISCARDED LIST VIEW -->
     <section id="listView" class="hidden flex-1 space-y-3 pb-8"></section>
+
+    <!-- CHRONOLOGICAL TIMELINE VIEW -->
+    <section id="timelineView" class="hidden flex-1 space-y-4 pb-6"></section>
   </main>
 
   <!-- Floating Edge Handle to Open Category Toolbar -->
@@ -277,16 +288,40 @@
     class="fixed top-0 bottom-0 left-0 z-50 w-72 max-w-[82vw] bg-[#F6F4EF] dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-800 shadow-2xl transform -translate-x-full transition-transform duration-200 ease-out flex flex-col">
     <div class="px-4 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
       <div class="flex items-center gap-2">
-        <i data-lucide="tags" class="w-4 h-4 text-amber-600 dark:text-amber-400"></i>
-        <h2 class="text-sm font-bold">Categories</h2>
+        <i data-lucide="sliders-horizontal" class="w-4 h-4 text-amber-600 dark:text-amber-400"></i>
+        <h2 class="text-sm font-bold">Filters</h2>
       </div>
-      <button id="btnCloseCategories" type="button" class="p-1.5 rounded-lg hover:bg-zinc-200/70 dark:hover:bg-zinc-800 text-zinc-500">
-        <i data-lucide="x" class="w-4 h-4"></i>
-      </button>
+      <div class="flex items-center gap-1">
+        <button id="btnResetSidebarFilters" type="button" class="hidden px-2 py-1 rounded-lg text-[11px] font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-100/70 dark:hover:bg-amber-900/40">Reset</button>
+        <button id="btnCloseCategories" type="button" class="p-1.5 rounded-lg hover:bg-zinc-200/70 dark:hover:bg-zinc-800 text-zinc-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
     </div>
 
-    <!-- Vertical Category List (replaces #categoryChips from the header) -->
-    <div id="categoryChips" class="p-3 overflow-y-auto flex-1 space-y-1.5"></div>
+    <div class="overflow-y-auto flex-1 p-3 space-y-4">
+      <!-- Source Type Filter (Newspapers vs Official Circulars) -->
+      <div class="space-y-1.5">
+        <div class="px-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Source Type</div>
+        <div id="sidebarSourceType" class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-zinc-200/70 dark:bg-zinc-950/80 border border-zinc-200/70 dark:border-zinc-800">
+          <button type="button" data-source-type="ALL" class="source-type-btn py-1.5 px-1.5 rounded-lg text-[11px] font-semibold transition">All</button>
+          <button type="button" data-source-type="NEWSPAPER" class="source-type-btn py-1.5 px-1.5 rounded-lg text-[11px] font-semibold transition">Papers</button>
+          <button type="button" data-source-type="CIRCULAR" class="source-type-btn py-1.5 px-1.5 rounded-lg text-[11px] font-semibold transition">Circulars</button>
+        </div>
+      </div>
+
+      <!-- Newspapers / Issuing Offices Filter -->
+      <div class="space-y-1.5">
+        <div id="sidebarNewspapersTitle" class="px-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Newspapers</div>
+        <div id="sidebarNewspapers" class="space-y-1"></div>
+      </div>
+
+      <!-- Categories / Tags Filter -->
+      <div class="space-y-1.5">
+        <div class="px-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Categories</div>
+        <div id="categoryChips" class="space-y-1.5"></div>
+      </div>
+    </div>
   </aside>
 
   <!-- Full Text Reader Modal -->
@@ -662,7 +697,10 @@
       READER_LH: 'newspaper_app_reader_lh_v1',
       READER_PARA_GAP: 'newspaper_app_reader_paragap_v1',
       READER_LS: 'newspaper_app_reader_ls_v1',
-      READER_ALIGN: 'newspaper_app_reader_align_v1'
+      READER_ALIGN: 'newspaper_app_reader_align_v1',
+      INBOX_MODE: 'newspaper_app_inbox_mode_v1',
+      SOURCE_TYPE: 'newspaper_app_source_type_v1',
+      TIMELINE_SORT: 'newspaper_app_timeline_sort_v1'
     };
 
     const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbyXTiVoIZ1k29zihmtRA4p6DCm3g8KmtmMxyPY_cJVdY-1hQ89ftv0RQ4Wd3LJjJAQhDA/exec';
@@ -675,6 +713,9 @@
       isLive: false,
       articles: [],
       activeTab: 'Pending',
+      inboxMode: 'swipe',
+      sourceType: 'ALL',
+      timelineSort: 'asc',
       selectedCategory: 'ALL',
       onlyNarratives: false,
       selectedNewspaper: 'ALL',
@@ -801,20 +842,60 @@
       return tokens.every(tok => expandSearchToken(tok).some(alias => hay.includes(alias)));
     }
 
+    function isOfficialCircular(article) {
+      if (!article) return false;
+      const cat = String(article.category || '').trim().toLowerCase();
+      const src = String(article.newspaper || '').trim();
+      if (cat === 'official correspondence & circulars') return true;
+      return /^(Official Circular|Official Doc|Office Order|Circular|Memo|Letter)\b/i.test(src);
+    }
+
+    function matchesSourceType(article, sourceType = state.sourceType) {
+      if (!sourceType || sourceType === 'ALL') return true;
+      const isCirc = isOfficialCircular(article);
+      return sourceType === 'CIRCULAR' ? isCirc : !isCirc;
+    }
+
+    function isTimelineItem(article) {
+      if (!article) return false;
+      const gid = String(article.story_group_id || '').trim();
+      return /^TL-/i.test(gid) || isNarrativeCard(article);
+    }
+
     function extractNewspapers(raw) {
       const s = String(raw || '').trim();
       if (!s) return [];
-      if (/^Living Narrative/i.test(s)) return ['Living Narrative'];
-      if (/^Official Doc/i.test(s)) return ['Official Doc'];
-      return s
-        .split(';')
-        .map(part => part.replace(/\s*\(p\.?\s*[^)]*\)\s*/gi, '').trim())
+      if (/^Official Circular\s*[·\-:|]/i.test(s)) {
+        const office = s.replace(/^Official Circular\s*[·\-:|]\s*/i, '').replace(/\s*\([^)]*\)\s*$/g, '').trim();
+        return [office || 'Official Circular'];
+      }
+      if (/^Official Doc/i.test(s)) {
+        const office = s.replace(/^Official Doc\s*[·\-:|]?\s*/i, '').replace(/\s*\([^)]*\)\s*$/g, '').trim();
+        return [office || 'Official Circular'];
+      }
+      if (/^Living Narrative/i.test(s)) {
+        const parts = s.split('·');
+        if (parts.length > 1) {
+          const tail = parts.slice(1).join('·').replace(/\s*\([^)]*\)\s*/g, '').trim();
+          const known = [];
+          ['Aaj', 'Amar Ujala', 'Hindustan', 'Dainik Jagran'].forEach((p) => {
+            if (tail.toLowerCase().includes(p.toLowerCase())) known.push(p);
+          });
+          if (known.length > 0) return known;
+        }
+        return ['Living Narrative'];
+      }
+      const cleaned = s.replace(/\([^)]*\)/g, '');
+      return cleaned
+        .split(/[;,]/)
+        .map(part => part.trim())
         .filter(Boolean);
     }
 
-    function getUniqueNewspapers() {
+    function getUniqueNewspapers(sourceType = state.sourceType) {
       const seen = new Set();
       state.articles.forEach(a => {
+        if (!matchesSourceType(a, sourceType)) return;
         extractNewspapers(a.newspaper).forEach(name => seen.add(name));
       });
       return Array.from(seen).sort((a, b) => a.localeCompare(b));
@@ -828,8 +909,9 @@
     function getFilteredArticles(statusFilter) {
       const isSearching = Boolean(state.searchQuery.trim());
       const filtered = state.articles.filter(a => {
+        if (!matchesSourceType(a)) return false;
         if (statusFilter && !isSearching && a.status !== statusFilter) return false;
-        if (state.onlyNarratives && !isNarrativeCard(a)) return false;
+        if (state.onlyNarratives && !isTimelineItem(a)) return false;
         if (state.selectedCategory !== 'ALL' && a.category !== state.selectedCategory) return false;
         if (!matchesNewspaperFilter(a, state.selectedNewspaper)) return false;
         if (state.selectedDate !== 'ALL' && a.date !== state.selectedDate) return false;
@@ -1003,8 +1085,74 @@
       if (icon) icon.classList.toggle('animate-spin', active);
     }
 
+    function getTimelineGroups() {
+      const isSearching = Boolean(state.searchQuery.trim());
+      const matching = state.articles.filter(a => {
+        if (!isTimelineItem(a)) return false;
+        if (!matchesSourceType(a)) return false;
+        if (state.selectedCategory !== 'ALL' && a.category !== state.selectedCategory) return false;
+        if (!matchesNewspaperFilter(a, state.selectedNewspaper)) return false;
+        if (state.selectedDate !== 'ALL' && a.date !== state.selectedDate) return false;
+        if (isSearching && !matchesSearchQuery(a, state.searchQuery)) return false;
+        return true;
+      });
+
+      const groupMap = new Map();
+      matching.forEach(a => {
+        const gid = String(a.story_group_id || '').trim() || ('NAR-' + a.article_id);
+        if (!groupMap.has(gid)) groupMap.set(gid, []);
+        groupMap.get(gid).push(a);
+      });
+
+      const groups = [];
+      groupMap.forEach((items, gid) => {
+        const sortedAsc = items.slice().sort((a, b) => {
+          const d = String(a.date || '').localeCompare(String(b.date || ''));
+          if (d !== 0) return d;
+          return String(a.updated_at || '').localeCompare(String(b.updated_at || ''));
+        });
+        const latest = sortedAsc[sortedAsc.length - 1];
+        const earliest = sortedAsc[0];
+        groups.push({
+          id: gid,
+          isLegacyNarrative: /^NAR-/i.test(gid) && sortedAsc.length === 1,
+          itemsAsc: sortedAsc,
+          itemsDesc: sortedAsc.slice().reverse(),
+          latestDate: latest.date || '',
+          earliestDate: earliest.date || '',
+          category: latest.category || '',
+          title: latest.headline || 'Untitled Timeline',
+          hasPending: sortedAsc.some(x => x.status === 'Pending'),
+          isCircular: sortedAsc.some(x => isOfficialCircular(x))
+        });
+      });
+
+      return groups.sort((a, b) => String(b.latestDate).localeCompare(String(a.latestDate)));
+    }
+
+    function updateInboxModeToggleUI() {
+      const btn = document.getElementById('btnInboxModeToggle');
+      const iconWrap = document.getElementById('inboxModeIconWrap');
+      const label = document.getElementById('inboxModeLabel');
+      if (!btn) return;
+      const show = state.activeTab === 'Pending' && !state.searchQuery.trim();
+      btn.classList.toggle('hidden', !show);
+      btn.classList.toggle('inline-flex', show);
+      if (state.inboxMode === 'feed') {
+        if (iconWrap) iconWrap.innerHTML = '<i data-lucide="layers" class="w-3.5 h-3.5"></i>';
+        if (label) label.textContent = 'Swipe';
+        btn.title = 'Switch to Tinder Swipe Mode';
+      } else {
+        if (iconWrap) iconWrap.innerHTML = '<i data-lucide="list" class="w-3.5 h-3.5"></i>';
+        if (label) label.textContent = 'Feed';
+        btn.title = 'Switch to Live Scrolling Feed';
+      }
+      lucide.createIcons();
+    }
+
     function renderCountsAndTabs() {
       const hasActiveFilter =
+        state.sourceType !== 'ALL' ||
         state.searchQuery.trim() !== '' ||
         state.selectedCategory !== 'ALL' ||
         state.selectedNewspaper !== 'ALL' ||
@@ -1019,10 +1167,14 @@
       const discarded = hasActiveFilter
         ? getFilteredArticles('Discarded').length
         : state.articles.filter((a) => a.status === 'Discarded').length;
+      const timelines = getTimelineGroups().length;
 
       document.getElementById('badgePending').textContent = pending;
       document.getElementById('badgeSaved').textContent = saved;
       document.getElementById('badgeDiscarded').textContent = discarded;
+      const badgeTl = document.getElementById('badgeTimeline');
+      if (badgeTl) badgeTl.textContent = timelines;
+      updateInboxModeToggleUI();
 
       document.querySelectorAll('.tab-btn').forEach(btn => {
         const active = btn.dataset.tab === state.activeTab;
@@ -1066,10 +1218,87 @@
       dateSelect.value = dates.includes(prevVal) ? prevVal : 'ALL';
       state.selectedDate = dateSelect.value;
 
-      // Dynamic Category sidebar chips
+      // Left Sidebar: Source Type + Newspapers/Offices + Categories
+      renderSidebarSourceAndPapers();
       renderCategorySidebarChips();
 
       updateFilterActiveDot();
+    }
+
+    function renderSidebarSourceAndPapers() {
+      // Source Type segmented buttons
+      document.querySelectorAll('.source-type-btn').forEach(btn => {
+        const active = btn.dataset.sourceType === state.sourceType;
+        btn.className = 'source-type-btn py-1.5 px-1.5 rounded-lg text-[11px] font-semibold transition ' + (
+          active
+            ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-amber-400 shadow-xs'
+            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+        );
+      });
+
+      // Reset button visibility
+      const hasAny =
+        state.sourceType !== 'ALL' ||
+        state.selectedNewspaper !== 'ALL' ||
+        state.selectedCategory !== 'ALL' ||
+        state.onlyNarratives;
+      const resetBtn = document.getElementById('btnResetSidebarFilters');
+      if (resetBtn) resetBtn.classList.toggle('hidden', !hasAny);
+
+      // Newspapers / Issuing Offices list in Left Sidebar
+      const titleEl = document.getElementById('sidebarNewspapersTitle');
+      if (titleEl) {
+        titleEl.textContent = state.sourceType === 'CIRCULAR' ? 'Issuing Offices' : 'Newspapers';
+      }
+      const listEl = document.getElementById('sidebarNewspapers');
+      if (!listEl) return;
+
+      const isSearching = Boolean(state.searchQuery.trim());
+      const baseItems = state.articles.filter(a => {
+        if (!matchesSourceType(a)) return false;
+        if (state.activeTab === 'Timeline') {
+          if (!isTimelineItem(a)) return false;
+        } else if (!isSearching && a.status !== state.activeTab) {
+          return false;
+        }
+        if (state.selectedDate !== 'ALL' && a.date !== state.selectedDate) return false;
+        if (isSearching && !matchesSearchQuery(a, state.searchQuery)) return false;
+        return true;
+      });
+
+      const papers = getUniqueNewspapers(state.sourceType);
+      const makePaperRow = (val, label, count) => {
+        const active = state.selectedNewspaper === val;
+        return `
+          <button type="button" data-paper="${escapeHtml(val)}"
+            class="paper-chip w-full px-3 py-1.5 rounded-xl text-left text-xs font-semibold flex items-center justify-between gap-2 transition border ${
+              active
+                ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-amber-500 dark:text-zinc-950 dark:border-amber-500'
+                : 'bg-white dark:bg-zinc-950/60 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400'
+            }">
+            <span class="truncate">${escapeHtml(label)}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] shrink-0 ${active ? 'bg-white/20 dark:bg-black/15' : 'bg-zinc-100 dark:bg-zinc-800'}">${count}</span>
+          </button>
+        `;
+      };
+
+      const allLabel = state.sourceType === 'CIRCULAR' ? 'All Circular Sources' : 'All Newspapers';
+      let out = makePaperRow('ALL', allLabel, baseItems.length);
+      papers.forEach(p => {
+        const cnt = baseItems.filter(a => matchesNewspaperFilter(a, p)).length;
+        out += makePaperRow(p, p, cnt);
+      });
+      listEl.innerHTML = out;
+
+      listEl.querySelectorAll('.paper-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedNewspaper = btn.dataset.paper;
+          const dd = document.getElementById('newspaperFilter');
+          if (dd) dd.value = state.selectedNewspaper;
+          renderAll();
+          closeCategorySidebar();
+        });
+      });
     }
 
     function toggleCategorySidebar(forceOpen) {
@@ -1094,7 +1323,8 @@
       const cats = getUniqueCategories();
       const isSearching = Boolean(state.searchQuery.trim());
       const tabItems = state.articles.filter(a =>
-        (isSearching || a.status === state.activeTab) &&
+        matchesSourceType(a) &&
+        (state.activeTab === 'Timeline' ? isTimelineItem(a) : (isSearching || a.status === state.activeTab)) &&
         matchesNewspaperFilter(a, state.selectedNewspaper) &&
         (state.selectedDate === 'ALL' || a.date === state.selectedDate) &&
         matchesSearchQuery(a, state.searchQuery)
@@ -1192,6 +1422,7 @@
 
     function updateFilterActiveDot() {
       const active =
+        state.sourceType !== 'ALL' ||
         state.selectedCategory !== 'ALL' ||
         state.onlyNarratives ||
         state.selectedNewspaper !== 'ALL' ||
@@ -1212,6 +1443,7 @@
 
       inboxView.classList.remove('hidden');
       listView.classList.add('hidden');
+      document.getElementById('timelineView')?.classList.add('hidden');
 
       const pending = getFilteredArticles('Pending');
 
@@ -1364,6 +1596,7 @@
       const listView = document.getElementById('listView');
       inboxView.classList.add('hidden');
       listView.classList.remove('hidden');
+      document.getElementById('timelineView')?.classList.add('hidden');
 
       const isSearching = Boolean(state.searchQuery.trim());
       const items = getFilteredArticles(isSearching ? null : state.activeTab);
@@ -1465,10 +1698,143 @@
       });
     }
 
+    function renderTimelineView() {
+      const inboxView = document.getElementById('inboxView');
+      const listView = document.getElementById('listView');
+      const tlView = document.getElementById('timelineView');
+      inboxView.classList.add('hidden');
+      listView.classList.add('hidden');
+      tlView.classList.remove('hidden');
+
+      const groups = getTimelineGroups();
+      const sortLabel = state.timelineSort === 'asc' ? 'Oldest → Newest' : 'Newest → Oldest';
+      const sourceLabel = state.sourceType === 'CIRCULAR' ? 'Official Circulars' : (state.sourceType === 'NEWSPAPER' ? 'Newspapers' : 'Newspapers & Circulars');
+
+      const headerBar = `
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div class="text-xs text-zinc-600 dark:text-zinc-400">
+            <span class="font-bold text-zinc-900 dark:text-zinc-100">${groups.length}</span> chronological timeline${groups.length === 1 ? '' : 's'} · ${escapeHtml(sourceLabel)}
+          </div>
+          <button type="button" id="btnTimelineSort" class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 inline-flex items-center gap-1.5">
+            <i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400"></i>
+            <span>${sortLabel}</span>
+          </button>
+        </div>
+      `;
+
+      if (groups.length === 0) {
+        tlView.innerHTML = headerBar + `
+          <div class="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 p-8 text-center shadow-sm space-y-2">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-amber-100 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+              <i data-lucide="git-branch" class="w-6 h-6"></i>
+            </div>
+            <h2 class="text-base font-bold">No chronological timelines match</h2>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto">Continuing multi-date stories and official circular chains linked with a Timeline ID appear here as date-wise connected cards.</p>
+          </div>
+        `;
+        lucide.createIcons();
+        document.getElementById('btnTimelineSort')?.addEventListener('click', toggleTimelineSort);
+        return;
+      }
+
+      const cardsHtml = groups.map(g => {
+        const ordered = state.timelineSort === 'asc' ? g.itemsAsc : g.itemsDesc;
+        const dateSpan = g.earliestDate === g.latestDate
+          ? formatDateNice(g.latestDate)
+          : `${formatDateNice(g.earliestDate)} → ${formatDateNice(g.latestDate)}`;
+        const typeBadge = g.isCircular
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-900 dark:bg-sky-900/40 dark:text-sky-200">Official Circular</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">Newspaper</span>';
+
+        const nodesHtml = ordered.map((item, idx) => {
+          const isLast = idx === ordered.length - 1;
+          const statusCls = item.status === 'Saved'
+            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+            : (item.status === 'Discarded'
+              ? 'bg-zinc-200/80 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+              : 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300');
+          return `
+            <div class="relative pl-6 ${isLast ? '' : 'pb-4'}">
+              ${isLast ? '' : '<span class="absolute left-[7px] top-4 bottom-0 w-0.5 bg-amber-300/80 dark:bg-amber-700/60"></span>'}
+              <span class="absolute left-0 top-1.5 w-4 h-4 rounded-full border-2 border-amber-500 bg-white dark:bg-zinc-900 flex items-center justify-center">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+              </span>
+              <div class="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200/80 dark:border-zinc-800 space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="font-bold text-amber-700 dark:text-amber-400">${escapeHtml(formatDateNice(item.date))}</span>
+                    <span class="text-zinc-400">·</span>
+                    <span class="text-zinc-600 dark:text-zinc-400 font-medium">${escapeHtml(item.newspaper || '')}</span>
+                  </div>
+                  <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${statusCls}">${escapeHtml(item.status)}</span>
+                </div>
+                <h4 class="text-sm font-bold leading-snug text-zinc-900 dark:text-zinc-100 cursor-pointer tl-open" data-id="${escapeHtml(item.article_id)}">${escapeHtml(item.headline)}</h4>
+                <p class="text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">${escapeHtml(item.summary)}</p>
+                <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                  <button type="button" data-id="${escapeHtml(item.article_id)}" class="tl-open px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800">Read Full Text</button>
+                  ${item.status !== 'Saved' ? `<button type="button" data-id="${escapeHtml(item.article_id)}" data-act="save" class="tl-act px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60">Save</button>` : ''}
+                  ${item.status !== 'Discarded' ? `<button type="button" data-id="${escapeHtml(item.article_id)}" data-act="discard" class="tl-act px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60">Discard</button>` : ''}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <details open class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-xs overflow-hidden">
+            <summary class="px-4 py-3 cursor-pointer list-none flex items-start justify-between gap-3 hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40">
+              <div class="space-y-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${typeBadge}
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${getCategoryStyle(g.category)}">${escapeHtml(g.category)}</span>
+                  <span class="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium">${escapeHtml(dateSpan)}</span>
+                </div>
+                <h3 class="text-sm sm:text-base font-bold leading-snug text-zinc-900 dark:text-zinc-100">${escapeHtml(g.title)}</h3>
+              </div>
+              <div class="shrink-0 flex flex-col items-end gap-1">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">${ordered.length} ${ordered.length === 1 ? 'entry' : 'dates'}</span>
+                <span class="text-[10px] font-mono text-zinc-400">${escapeHtml(g.id)}</span>
+              </div>
+            </summary>
+            <div class="px-4 pb-4 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
+              ${nodesHtml}
+            </div>
+          </details>
+        `;
+      }).join('');
+
+      tlView.innerHTML = headerBar + cardsHtml;
+      lucide.createIcons();
+
+      document.getElementById('btnTimelineSort')?.addEventListener('click', toggleTimelineSort);
+      tlView.querySelectorAll('.tl-open').forEach(el => {
+        el.addEventListener('click', () => {
+          const art = state.articles.find(a => a.article_id === el.dataset.id);
+          if (art) openFullTextModal(art);
+        });
+      });
+      tlView.querySelectorAll('.tl-act').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.id;
+          const act = btn.dataset.act;
+          if (act === 'save') updateStatus(id, 'Saved');
+          else if (act === 'discard') updateStatus(id, 'Discarded');
+        });
+      });
+    }
+
+    function toggleTimelineSort() {
+      state.timelineSort = state.timelineSort === 'asc' ? 'desc' : 'asc';
+      safeSetStorage(STORAGE_KEYS.TIMELINE_SORT, state.timelineSort);
+      renderTimelineView();
+    }
+
     function renderAll() {
       renderCountsAndTabs();
       renderFilters();
-      if (state.activeTab === 'Pending' && !state.searchQuery.trim()) {
+      if (state.activeTab === 'Timeline') {
+        renderTimelineView();
+      } else if (state.activeTab === 'Pending' && !state.searchQuery.trim() && state.inboxMode === 'swipe') {
         renderInboxDeck();
       } else {
         renderListView();
@@ -2131,6 +2497,13 @@
       const savedDarkL = parseInt(safeGetStorage(STORAGE_KEYS.DARK_LIGHTNESS, '7'), 10);
       applyDarkLightness(Number.isNaN(savedDarkL) ? 7 : savedDarkL);
 
+      const savedInboxMode = safeGetStorage(STORAGE_KEYS.INBOX_MODE, 'swipe');
+      state.inboxMode = (savedInboxMode === 'feed' || savedInboxMode === 'swipe') ? savedInboxMode : 'swipe';
+      const savedSourceType = safeGetStorage(STORAGE_KEYS.SOURCE_TYPE, 'ALL');
+      state.sourceType = ['ALL', 'NEWSPAPER', 'CIRCULAR'].includes(savedSourceType) ? savedSourceType : 'ALL';
+      const savedTlSort = safeGetStorage(STORAGE_KEYS.TIMELINE_SORT, 'asc');
+      state.timelineSort = (savedTlSort === 'desc' || savedTlSort === 'asc') ? savedTlSort : 'asc';
+
       const savedTheme = safeGetStorage(STORAGE_KEYS.THEME, 'light');
       applyTheme(savedTheme === 'dark');
 
@@ -2274,6 +2647,34 @@
       document.querySelectorAll('.reader-align-opt').forEach((btn) => {
         btn.addEventListener('click', () => applyReaderTypography({ align: btn.dataset.readerAlign }));
       });
+      // Swipe vs Live Scrolling Feed toggle
+      document.getElementById('btnInboxModeToggle').addEventListener('click', () => {
+        state.inboxMode = state.inboxMode === 'swipe' ? 'feed' : 'swipe';
+        safeSetStorage(STORAGE_KEYS.INBOX_MODE, state.inboxMode);
+        showToast(state.inboxMode === 'feed' ? 'Live Scrolling Feed enabled' : 'Swipe Mode enabled');
+        renderAll();
+      });
+
+      // Left Sidebar Source Type (All / Papers / Circulars)
+      document.querySelectorAll('.source-type-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.sourceType = btn.dataset.sourceType;
+          state.selectedNewspaper = 'ALL';
+          safeSetStorage(STORAGE_KEYS.SOURCE_TYPE, state.sourceType);
+          renderAll();
+        });
+      });
+
+      // Left Sidebar Reset Filters
+      document.getElementById('btnResetSidebarFilters').addEventListener('click', () => {
+        state.sourceType = 'ALL';
+        state.selectedNewspaper = 'ALL';
+        state.selectedCategory = 'ALL';
+        state.onlyNarratives = false;
+        safeSetStorage(STORAGE_KEYS.SOURCE_TYPE, 'ALL');
+        renderAll();
+      });
+
       document.getElementById('btnResetTypography').addEventListener('click', () => {
         applyReaderTypography(READER_TYPO_DEFAULTS);
         showToast('Typography reset to Crimson Pro defaults');
