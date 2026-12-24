@@ -65,6 +65,30 @@
       --reader-para-gap: 0.95em;
       --reader-ls: 0em;
       --reader-align: left;
+      --feed-size: 15px;
+    }
+    .feed-headline {
+      font-size: calc(var(--feed-size) + 2px);
+      line-height: 1.35;
+    }
+    .feed-summary {
+      font-size: var(--feed-size);
+      line-height: 1.6;
+    }
+    .feed-full-text {
+      font-family: var(--reader-font);
+      font-size: var(--feed-size);
+      line-height: var(--reader-lh);
+      letter-spacing: var(--reader-ls);
+      text-align: var(--reader-align);
+      white-space: pre-wrap;
+    }
+    .feed-full-text p {
+      margin-top: 0;
+      margin-bottom: 0.7em;
+    }
+    .feed-full-text p:last-child {
+      margin-bottom: 0;
     }
     .full-text-body {
       white-space: pre-wrap;
@@ -481,10 +505,18 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="space-y-1">
               <div class="flex items-center justify-between text-[11px]">
-                <label for="readerFontSizeSlider" class="font-semibold text-zinc-600 dark:text-zinc-400">Font Size</label>
+                <label for="readerFontSizeSlider" class="font-semibold text-zinc-600 dark:text-zinc-400">Reader Font Size</label>
                 <span id="readerFontSizeVal" class="font-mono text-zinc-700 dark:text-zinc-300">18px</span>
               </div>
               <input id="readerFontSizeSlider" type="range" min="14" max="24" step="1" value="18" class="w-full accent-amber-500 cursor-pointer" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[11px]">
+                <label for="feedFontSizeSlider" class="font-semibold text-zinc-600 dark:text-zinc-400">Feed Font Size</label>
+                <span id="feedFontSizeVal" class="font-mono text-zinc-700 dark:text-zinc-300">15px</span>
+              </div>
+              <input id="feedFontSizeSlider" type="range" min="12" max="24" step="1" value="15" class="w-full accent-amber-500 cursor-pointer" />
             </div>
 
             <div class="space-y-1">
@@ -700,7 +732,9 @@
       READER_ALIGN: 'newspaper_app_reader_align_v1',
       INBOX_MODE: 'newspaper_app_inbox_mode_v1',
       SOURCE_TYPE: 'newspaper_app_source_type_v1',
-      TIMELINE_SORT: 'newspaper_app_timeline_sort_v1'
+      TIMELINE_SORT: 'newspaper_app_timeline_sort_v1',
+      FEED_FONT_SIZE: 'newspaper_app_feed_font_size_v1',
+      FEED_BODY_MODE: 'newspaper_app_feed_body_mode_v1'
     };
 
     const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbyXTiVoIZ1k29zihmtRA4p6DCm3g8KmtmMxyPY_cJVdY-1hQ89ftv0RQ4Wd3LJjJAQhDA/exec';
@@ -716,6 +750,8 @@
       inboxMode: 'swipe',
       sourceType: 'ALL',
       timelineSort: 'asc',
+      feedFontSizePx: 15,
+      feedBodyMode: 'full',
       selectedCategory: 'ALL',
       onlyNarratives: false,
       selectedNewspaper: 'ALL',
@@ -1083,6 +1119,31 @@
       state.isSyncing = active;
       const icon = document.getElementById('syncIcon');
       if (icon) icon.classList.toggle('animate-spin', active);
+    }
+
+    function formatDateNice(dateStr) {
+      const s = String(dateStr || '').trim();
+      if (!s) return '';
+      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) {
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const mi = parseInt(m[2], 10) - 1;
+        if (mi >= 0 && mi < 12) return `${parseInt(m[3], 10)} ${months[mi]} ${m[1]}`;
+      }
+      return s;
+    }
+
+    function applyFeedFontSize(sizePx) {
+      const clamped = Math.max(12, Math.min(24, Math.round(Number(sizePx) || 15)));
+      state.feedFontSizePx = clamped;
+      safeSetStorage(STORAGE_KEYS.FEED_FONT_SIZE, String(clamped));
+      document.documentElement.style.setProperty('--feed-size', clamped + 'px');
+      const slider = document.getElementById('feedFontSizeSlider');
+      const valEl = document.getElementById('feedFontSizeVal');
+      const barValEl = document.getElementById('feedBarFontSizeVal');
+      if (slider) slider.value = String(clamped);
+      if (valEl) valEl.textContent = clamped + 'px';
+      if (barValEl) barValEl.textContent = clamped + 'px';
     }
 
     function getTimelineGroups() {
@@ -1620,17 +1681,50 @@
         }
       };
 
+      const isFullFeed = state.feedBodyMode === 'full';
+      const feedToolbar = `
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs">
+          <div class="inline-flex rounded-xl border border-zinc-200 dark:border-zinc-700 overflow-hidden bg-zinc-50 dark:bg-zinc-950">
+            <button type="button" id="btnFeedModeFull" class="px-2.5 py-1 text-[11px] font-semibold transition ${isFullFeed ? 'bg-zinc-900 text-white dark:bg-amber-500 dark:text-zinc-950' : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'}">Full Text</button>
+            <button type="button" id="btnFeedModeSummary" class="px-2.5 py-1 text-[11px] font-semibold transition border-l border-zinc-200 dark:border-zinc-700 ${!isFullFeed ? 'bg-zinc-900 text-white dark:bg-amber-500 dark:text-zinc-950' : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'}">Snippets</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 hidden sm:inline">Feed Text</span>
+            <button type="button" id="btnFeedFontDec" title="Decrease feed text size" class="w-7 h-7 rounded-lg text-xs font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700">A−</button>
+            <span id="feedBarFontSizeVal" class="text-[11px] font-mono font-semibold text-zinc-700 dark:text-zinc-300 w-9 text-center">${state.feedFontSizePx}px</span>
+            <button type="button" id="btnFeedFontInc" title="Increase feed text size" class="w-7 h-7 rounded-lg text-xs font-bold bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700">A+</button>
+          </div>
+        </div>
+      `;
+
+      const bindFeedToolbar = () => {
+        document.getElementById('btnFeedModeFull')?.addEventListener('click', () => {
+          state.feedBodyMode = 'full';
+          safeSetStorage(STORAGE_KEYS.FEED_BODY_MODE, 'full');
+          renderListView();
+        });
+        document.getElementById('btnFeedModeSummary')?.addEventListener('click', () => {
+          state.feedBodyMode = 'summary';
+          safeSetStorage(STORAGE_KEYS.FEED_BODY_MODE, 'summary');
+          renderListView();
+        });
+        document.getElementById('btnFeedFontDec')?.addEventListener('click', () => applyFeedFontSize(state.feedFontSizePx - 1));
+        document.getElementById('btnFeedFontInc')?.addEventListener('click', () => applyFeedFontSize(state.feedFontSizePx + 1));
+      };
+
       if (items.length === 0) {
-        listView.innerHTML = searchBanner + `
+        listView.innerHTML = searchBanner + feedToolbar + `
           <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
             No ${isSearching ? '' : state.activeTab.toLowerCase() + ' '}articles match your filters.
           </div>
         `;
         bindBannerClear();
+      bindFeedToolbar();
+        bindFeedToolbar();
         return;
       }
 
-      listView.innerHTML = searchBanner + items.map(item => {
+      listView.innerHTML = searchBanner + feedToolbar + items.map(item => {
         const siblings = getSiblingArticles(item);
         const simBtn = siblings.length > 0
           ? `<button type="button" data-action="similar" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 hover:bg-indigo-100 flex items-center gap-1"><i data-lucide="layers" class="w-3.5 h-3.5"></i> ${siblings.length} Similar</button>`
@@ -1671,8 +1765,18 @@
               </div>
               <span class="text-[11px] text-zinc-500 dark:text-zinc-400">${escapeHtml(item.newspaper)} · ${escapeHtml(item.date)}</span>
             </div>
-            <h3 class="text-base font-bold leading-snug">${escapeHtml(item.headline)}</h3>
-            <p class="text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">${escapeHtml(item.summary)}</p>
+            <h3 class="feed-headline font-bold">${escapeHtml(item.headline)}</h3>
+            ${(() => {
+              if (isFullFeed) {
+                const raw = String(item.full_text || item.summary || '').trim();
+                const paras = raw.split(/\n\n+/).map(p => p.trim()).filter(Boolean);
+                const bodyHtml = paras.length
+                  ? paras.map(p => '<p>' + escapeHtml(p).replace(/\n/g, '<br>') + '</p>').join('')
+                  : escapeHtml(raw);
+                return `<div class="feed-full-text text-zinc-800 dark:text-zinc-200 pt-0.5">${bodyHtml}</div>`;
+              }
+              return `<p class="feed-summary text-zinc-600 dark:text-zinc-300">${escapeHtml(item.summary)}</p>`;
+            })()}
             <div class="pt-1 flex flex-wrap items-center gap-2">
               <button type="button" data-action="read" data-id="${escapeHtml(item.article_id)}" class="px-3 py-1 rounded-lg text-[11px] font-semibold ${itemIsNar ? 'bg-violet-700 text-white dark:bg-violet-500' : 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'}">${itemIsNar ? 'Read Narrative' : 'Read Full Text'}</button>
               ${simBtn}
@@ -1809,8 +1913,7 @@
       document.getElementById('btnTimelineSort')?.addEventListener('click', toggleTimelineSort);
       tlView.querySelectorAll('.tl-open').forEach(el => {
         el.addEventListener('click', () => {
-          const art = state.articles.find(a => a.article_id === el.dataset.id);
-          if (art) openFullTextModal(art);
+          if (el.dataset.id) openFullTextModal(el.dataset.id);
         });
       });
       tlView.querySelectorAll('.tl-act').forEach(btn => {
@@ -2503,6 +2606,10 @@
       state.sourceType = ['ALL', 'NEWSPAPER', 'CIRCULAR'].includes(savedSourceType) ? savedSourceType : 'ALL';
       const savedTlSort = safeGetStorage(STORAGE_KEYS.TIMELINE_SORT, 'asc');
       state.timelineSort = (savedTlSort === 'desc' || savedTlSort === 'asc') ? savedTlSort : 'asc';
+      const savedFeedSize = safeGetStorage(STORAGE_KEYS.FEED_FONT_SIZE);
+      applyFeedFontSize(savedFeedSize ? Number(savedFeedSize) : 15);
+      const savedFeedMode = safeGetStorage(STORAGE_KEYS.FEED_BODY_MODE);
+      state.feedBodyMode = (savedFeedMode === 'summary' || savedFeedMode === 'full') ? savedFeedMode : 'full';
 
       const savedTheme = safeGetStorage(STORAGE_KEYS.THEME, 'light');
       applyTheme(savedTheme === 'dark');
@@ -2648,6 +2755,7 @@
         btn.addEventListener('click', () => applyReaderTypography({ align: btn.dataset.readerAlign }));
       });
       // Swipe vs Live Scrolling Feed toggle
+      document.getElementById('feedFontSizeSlider')?.addEventListener('input', (e) => applyFeedFontSize(e.target.value));
       document.getElementById('btnInboxModeToggle').addEventListener('click', () => {
         state.inboxMode = state.inboxMode === 'swipe' ? 'feed' : 'swipe';
         safeSetStorage(STORAGE_KEYS.INBOX_MODE, state.inboxMode);
