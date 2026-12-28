@@ -42,7 +42,9 @@ const HEADERS = [
   'full_text',
   'story_group_id',
   'status',
-  'updated_at'
+  'updated_at',
+  'feedback',
+  'feedback_reason'
 ];
 
 /**
@@ -168,6 +170,63 @@ function deleteArticlesOlderThan_(cutoffDateStr) {
 }
 
 /**
+ * Permanently delete specific article_ids from Articles and record them in DeletedIDs
+ * so CSV sync will not re-import them.
+ */
+function deleteArticlesByIds_(articleIds) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const idSet = {};
+    for (let i = 0; i < articleIds.length; i++) {
+      const id = String(articleIds[i] || '').trim();
+      if (id) idSet[id] = true;
+    }
+    const targetIds = Object.keys(idSet);
+    if (targetIds.length === 0) {
+      return { ok: false, error: 'No valid article_ids provided.' };
+    }
+
+    const sheet = getArticlesSheet_();
+    const lastRow = sheet.getLastRow();
+    if (lastRow <= 1) {
+      return { ok: true, deletedCount: 0 };
+    }
+
+    const values = sheet.getRange(2, 1, lastRow - 1, HEADERS.length).getValues();
+    const rowsToKeep = [];
+    const deletedRows = [];
+    const nowIso = new Date().toISOString();
+
+    for (let i = 0; i < values.length; i++) {
+      const r = values[i];
+      const id = String(r[0] || '').trim();
+      if (id && idSet[id]) {
+        deletedRows.push([id, nowIso]);
+      } else {
+        rowsToKeep.push(r);
+      }
+    }
+
+    if (deletedRows.length > 0) {
+      const delSheet = getDeletedIdsSheet_();
+      delSheet.getRange(delSheet.getLastRow() + 1, 1, deletedRows.length, 2).setValues(deletedRows);
+
+      sheet.getRange(2, 1, lastRow - 1, HEADERS.length).clearContent();
+      if (rowsToKeep.length > 0) {
+        sheet.getRange(2, 1, rowsToKeep.length, HEADERS.length).setValues(rowsToKeep);
+      }
+    }
+
+    const payload = getAllArticlesPayload_(null);
+    payload.deletedCount = deletedRows.length;
+    return payload;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
  * Get (or initialize) the Articles tab in the backing Google Sheet.
  */
 function getArticlesSheet_() {
@@ -179,6 +238,20 @@ function getArticlesSheet_() {
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(HEADERS);
     sheet.setFrozenRows(1);
+  } else {
+    // Auto-upgrade existing sheets so feedback / feedback_reason columns exist in row 1
+    const lastCol = Math.max(sheet.getLastColumn(), HEADERS.length);
+    const row1 = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+    let changed = false;
+    for (let i = 0; i < HEADERS.length; i++) {
+      if (!String(row1[i] || '').trim()) {
+        row1[i] = HEADERS[i];
+        changed = true;
+      }
+    }
+    if (changed) {
+      sheet.getRange(1, 1, 1, row1.length).setValues([row1]);
+    }
   }
   return sheet;
 }
@@ -255,6 +328,16 @@ function normalizeStatus_(val) {
 }
 
 /**
+ * Normalize feedback values to Like / Dislike / ''.
+ */
+function normalizeFeedback_(val) {
+  const s = String(val || '').trim().toLowerCase();
+  if (s === 'like' || s === 'liked') return 'Like';
+  if (s === 'dislike' || s === 'disliked') return 'Dislike';
+  return '';
+}
+
+/**
  * Auto-sync new CSV rows into the backing Google Sheet without overwriting existing swipe states.
  * Safe to run on every GET request or on a 15-minute time-driven trigger.
  */
@@ -302,7 +385,9 @@ function syncCsvToSheet() {
           rec.full_text,
           rec.story_group_id,
           rec.status || 'Pending',
-          nowIso
+          nowIso,
+          '',
+          ''
         ]);
       }
     }
@@ -336,7 +421,7 @@ function getAllArticlesPayload_(syncMeta) {
   const categoriesSeen = {};
   const datesSet = [];
   const datesSeen = {};
-  const counts = { pending: 0, saved: 0, discarded: 0, narratives: 0, total: 0 };
+  const counts = { pending: 0, saved: 0, discarded: 0, narratives: 0, liked: 0, disliked: 0, total: 0 };
 
   if (lastRow > 1) {
     const values = sheet.getRange(2, 1, lastRow - 1, HEADERS.length).getValues();
@@ -350,6 +435,8 @@ function getAllArticlesPayload_(syncMeta) {
         : String(r[1] || '').trim();
       const category = String(r[3] || 'Uncategorized').trim();
       const status = normalizeStatus_(r[8]);
+      const feedback = normalizeFeedback_(r[10]);
+      const feedbackReason = feedback === 'Dislike' ? String(r[11] || '').trim() : '';
 
       if (category && !categoriesSeen[category]) {
         categoriesSeen[category] = true;
@@ -369,6 +456,8 @@ function getAllArticlesPayload_(syncMeta) {
       if (status === 'Saved') counts.saved++;
       else if (status === 'Discarded') counts.discarded++;
       else counts.pending++;
+      if (feedback === 'Like') counts.liked++;
+      else if (feedback === 'Dislike') counts.disliked++;
 
       articles.push({
         article_id: articleId,
@@ -381,7 +470,9 @@ function getAllArticlesPayload_(syncMeta) {
         story_group_id: storyGroupId,
         is_narrative: isNarrative,
         status: status,
-        updated_at: String(r[9] || '').trim()
+        updated_at: String(r[9] || '').trim(),
+        feedback: feedback,
+        feedback_reason: feedbackReason
       });
     }
   }
@@ -446,6 +537,56 @@ function updateArticleStatuses_(updates) {
 }
 
 /**
+ * Update feedback (Like / Dislike / '') and optional feedback_reason for one or more article_ids.
+ */
+function updateArticleFeedback_(updates) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = getArticlesSheet_();
+    const lastRow = sheet.getLastRow();
+    if (lastRow <= 1) {
+      return { ok: false, error: 'No articles found in database.' };
+    }
+
+    const updateMap = {};
+    for (let i = 0; i < updates.length; i++) {
+      const item = updates[i];
+      if (item && item.article_id) {
+        const fb = normalizeFeedback_(item.feedback);
+        const reason = fb === 'Dislike' ? String(item.feedback_reason || '').trim() : '';
+        updateMap[String(item.article_id).trim()] = { feedback: fb, reason: reason };
+      }
+    }
+
+    const idRange = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    // Columns 10..12 = updated_at, feedback, feedback_reason
+    const metaRange = sheet.getRange(2, 10, lastRow - 1, 3);
+    const metaValues = metaRange.getValues();
+    const nowIso = new Date().toISOString();
+    let updatedCount = 0;
+
+    for (let i = 0; i < idRange.length; i++) {
+      const id = String(idRange[i][0] || '').trim();
+      if (updateMap[id]) {
+        metaValues[i][0] = nowIso;
+        metaValues[i][1] = updateMap[id].feedback;
+        metaValues[i][2] = updateMap[id].reason;
+        updatedCount++;
+      }
+    }
+
+    if (updatedCount > 0) {
+      metaRange.setValues(metaValues);
+    }
+
+    return { ok: true, updated: updatedCount, updatedAt: nowIso };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
  * GET endpoint: Auto-syncs CSV -> Sheet and returns all articles as JSON.
  */
 function doGet(e) {
@@ -493,9 +634,39 @@ function doPost(e) {
       return jsonResponse_(updateArticleStatuses_(body.updates));
     }
 
+    if (action === 'updateFeedback') {
+      if (!body.article_id) {
+        return jsonResponse_({ ok: false, error: 'Missing article_id.' });
+      }
+      return jsonResponse_(updateArticleFeedback_([
+        {
+          article_id: body.article_id,
+          feedback: body.feedback || '',
+          feedback_reason: body.feedback_reason || ''
+        }
+      ]));
+    }
+
+    if (action === 'batchUpdateFeedback') {
+      if (!Array.isArray(body.updates) || body.updates.length === 0) {
+        return jsonResponse_({ ok: false, error: 'Missing updates array.' });
+      }
+      return jsonResponse_(updateArticleFeedback_(body.updates));
+    }
+
     if (action === 'sync') {
       const syncMeta = syncCsvToSheet();
       return jsonResponse_(getAllArticlesPayload_(syncMeta));
+    }
+
+    if (action === 'deleteArticles') {
+      const ids = Array.isArray(body.article_ids)
+        ? body.article_ids
+        : (body.article_id ? [body.article_id] : []);
+      if (ids.length === 0) {
+        return jsonResponse_({ ok: false, error: 'Missing article_ids.' });
+      }
+      return jsonResponse_(deleteArticlesByIds_(ids));
     }
 
     if (action === 'deleteOlderThan') {

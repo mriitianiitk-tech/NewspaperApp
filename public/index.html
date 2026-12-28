@@ -260,6 +260,7 @@
   <main class="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-4 py-4 flex flex-col">
     <!-- INBOX SWIPE DECK VIEW -->
     <section id="inboxView" class="flex-1 flex flex-col items-center justify-between gap-4">
+      <div id="swipeSortBar" class="w-full max-w-lg flex items-center justify-between gap-2"></div>
       <div id="deckContainer" class="relative w-full max-w-lg flex-1 min-h-[430px] sm:min-h-[470px] flex items-center justify-center"></div>
 
       <!-- Swipe Controls Bar -->
@@ -385,6 +386,8 @@
         </div>
       </div>
 
+      <div id="modalFeedbackBar" class="px-5 py-2.5 border-t border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900"></div>
+
       <div class="px-5 py-3 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/50 flex flex-wrap items-center justify-between gap-2">
         <button id="btnModalSimilar" type="button" class="hidden items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-200 hover:bg-indigo-200 transition">
           <i data-lucide="layers" class="w-4 h-4"></i>
@@ -423,8 +426,8 @@
       <div id="similarList" class="p-4 overflow-y-auto flex-1 space-y-3"></div>
 
       <div class="px-5 py-3 bg-white dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
-        <button id="btnDiscardOtherSiblings" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-900 hover:bg-rose-100 transition">
-          Discard Other Pending Versions
+        <button id="btnDiscardAllSimilar" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-900 hover:bg-rose-100 transition">
+          Discard All
         </button>
         <button id="btnCloseSimilarBottom" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900">
           Done
@@ -734,7 +737,8 @@
       SOURCE_TYPE: 'newspaper_app_source_type_v1',
       TIMELINE_SORT: 'newspaper_app_timeline_sort_v1',
       FEED_FONT_SIZE: 'newspaper_app_feed_font_size_v1',
-      FEED_BODY_MODE: 'newspaper_app_feed_body_mode_v1'
+      FEED_BODY_MODE: 'newspaper_app_feed_body_mode_v1',
+      INBOX_SORT: 'newspaper_app_inbox_sort_v1'
     };
 
     const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbyXTiVoIZ1k29zihmtRA4p6DCm3g8KmtmMxyPY_cJVdY-1hQ89ftv0RQ4Wd3LJjJAQhDA/exec';
@@ -748,8 +752,9 @@
       articles: [],
       activeTab: 'Pending',
       inboxMode: 'swipe',
+      inboxSort: 'smart',
       sourceType: 'ALL',
-      timelineSort: 'asc',
+      timelineSort: 'desc',
       feedFontSizePx: 15,
       feedBodyMode: 'full',
       selectedCategory: 'ALL',
@@ -759,6 +764,7 @@
       searchQuery: '',
       undoStack: [],
       modalArticleId: null,
+      dislikeReasonOpenFor: null,
       similarGroupId: null,
       similarCurrentId: null,
       fontSizePx: 18,
@@ -922,10 +928,12 @@
         return ['Living Narrative'];
       }
       const cleaned = s.replace(/\([^)]*\)/g, '');
-      return cleaned
-        .split(/[;,]/)
-        .map(part => part.trim())
-        .filter(Boolean);
+      return Array.from(new Set(
+        cleaned
+          .split(/\s*(?:;|,|\+|\/|&|\band\b)\s*/i)
+          .map(part => part.replace(/\s+/g, ' ').trim())
+          .filter(Boolean)
+      ));
     }
 
     function getUniqueNewspapers(sourceType = state.sourceType) {
@@ -942,6 +950,150 @@
       return extractNewspapers(article.newspaper).includes(selected);
     }
 
+    const PREF_STOPWORDS = new Set([
+      'the','and','for','with','from','that','this','are','was','were','will','have','has','had','not','but','its','into','over','after','about','more','than','also','said','new','all','can','may','per','via','who','what','when','where','which','their','them','they','been','being','both','each','such','only','very','just','other','some','most','upon','under','between','through','during','before','around','against','among','within','without','towards',
+      'के','का','की','को','में','से','पर','और','है','हैं','था','थी','थे','ने','भी','या','तो','ही','कर','किया','किए','गया','गई','गए','हो','हुआ','हुई','हुए','एक','इस','उस','यह','वह','जो','कि','तक','लिए','द्वारा','साथ','बाद','पहले','अधिक','अब','जब','तब','यहां','वहां','सभी','होगा','होगी','होंगे','रहा','रही','रहे'
+    ]);
+
+    function extractPreferenceTokens(article) {
+      const text = (String(article.headline || '') + ' ' + String(article.summary || '')).toLowerCase();
+      // Support both Latin words (len >= 3) and Devanagari/Unicode words (len >= 2)
+      const matches = text.match(/[\p{L}\p{M}]{2,}/gu) || [];
+      const seen = new Set();
+      matches.forEach(tok => {
+        if (PREF_STOPWORDS.has(tok)) return;
+        const isAscii = /^[a-z]+$/.test(tok);
+        if (isAscii && tok.length < 3) return;
+        seen.add(tok);
+      });
+      return seen;
+    }
+
+    function buildPreferenceProfile() {
+      const catStats = {}; // cat -> { like, dislike }
+      const kwStats = {};  // token -> { like, dislike }
+      let likeCount = 0;
+      let dislikeCount = 0;
+
+      state.articles.forEach(a => {
+        const fb = normalizeFeedback(a.feedback);
+        if (!fb) return;
+        const cat = String(a.category || '').trim().toLowerCase();
+        if (fb === 'Like') {
+          likeCount++;
+          if (cat) {
+            if (!catStats[cat]) catStats[cat] = { like: 0, dislike: 0 };
+            catStats[cat].like++;
+          }
+          extractPreferenceTokens(a).forEach(tok => {
+            if (!kwStats[tok]) kwStats[tok] = { like: 0, dislike: 0 };
+            kwStats[tok].like++;
+          });
+        } else if (fb === 'Dislike') {
+          dislikeCount++;
+          if (cat) {
+            if (!catStats[cat]) catStats[cat] = { like: 0, dislike: 0 };
+            catStats[cat].dislike++;
+          }
+          extractPreferenceTokens(a).forEach(tok => {
+            if (!kwStats[tok]) kwStats[tok] = { like: 0, dislike: 0 };
+            kwStats[tok].dislike++;
+          });
+        }
+      });
+
+      return {
+        hasFeedback: (likeCount + dislikeCount) > 0,
+        likeCount,
+        dislikeCount,
+        catStats,
+        kwStats
+      };
+    }
+
+    function scoreArticlePreference(article, profile) {
+      if (!profile || !profile.hasFeedback) {
+        return { tier: 0, score: 0, matchLabel: '' };
+      }
+
+      const selfFb = normalizeFeedback(article.feedback);
+      const tier = selfFb === 'Like' ? 1 : (selfFb === 'Dislike' ? -1 : 0);
+
+      let score = 0;
+      const cat = String(article.category || '').trim().toLowerCase();
+      if (cat && profile.catStats[cat]) {
+        const cs = profile.catStats[cat];
+        // Exclude this article's own feedback vote from category signal
+        const adjLike = cs.like - (selfFb === 'Like' ? 1 : 0);
+        const adjDislike = cs.dislike - (selfFb === 'Dislike' ? 1 : 0);
+        const total = adjLike + adjDislike;
+        if (total > 0) {
+          score += ((adjLike - adjDislike) / total) * 3.0;
+        }
+      }
+
+      let kwNet = 0;
+      let kwHits = 0;
+      extractPreferenceTokens(article).forEach(tok => {
+        const ks = profile.kwStats[tok];
+        if (!ks) return;
+        const adjLike = ks.like - (selfFb === 'Like' ? 1 : 0);
+        const adjDislike = ks.dislike - (selfFb === 'Dislike' ? 1 : 0);
+        if (adjLike + adjDislike <= 0) return;
+        kwNet += (adjLike - adjDislike) / (adjLike + adjDislike);
+        kwHits++;
+      });
+      if (kwHits > 0) {
+        // Gentle cap so long headlines don't dominate category signal
+        score += Math.max(-3.0, Math.min(3.0, kwNet * 0.85));
+      }
+
+      let matchLabel = '';
+      if (!selfFb) {
+        if (score >= 1.2) matchLabel = 'Match';
+        else if (score <= -1.2) matchLabel = 'Low Match';
+      }
+
+      return { tier, score, matchLabel };
+    }
+
+    function renderMatchBadge(matchLabel) {
+      if (matchLabel === 'Match') {
+        return '<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-900/60"><i data-lucide="sparkles" class="w-2.5 h-2.5"></i> For You</span>';
+      }
+      if (matchLabel === 'Low Match') {
+        return '<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700">Low Match</span>';
+      }
+      return '';
+    }
+
+    function renderInboxSortToggleHtml(prefix) {
+      const isSmart = state.inboxSort === 'smart';
+      return `
+        <div class="inline-flex rounded-xl border border-zinc-200 dark:border-zinc-700 overflow-hidden bg-zinc-50 dark:bg-zinc-950 shrink-0">
+          <button type="button" data-sort-mode="smart" data-sort-prefix="${escapeHtml(prefix)}" class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold transition ${isSmart ? 'bg-zinc-900 text-white dark:bg-amber-500 dark:text-zinc-950' : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'}">
+            <i data-lucide="sparkles" class="w-3 h-3"></i>
+            <span>For You</span>
+          </button>
+          <button type="button" data-sort-mode="latest" data-sort-prefix="${escapeHtml(prefix)}" class="px-2.5 py-1 text-[11px] font-semibold transition border-l border-zinc-200 dark:border-zinc-700 ${!isSmart ? 'bg-zinc-900 text-white dark:bg-amber-500 dark:text-zinc-950' : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'}">Latest</button>
+        </div>
+      `;
+    }
+
+    function bindInboxSortToggle(container) {
+      if (!container) return;
+      container.querySelectorAll('button[data-sort-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const next = btn.dataset.sortMode;
+          if (state.inboxSort === next) return;
+          state.inboxSort = next;
+          safeSetStorage(STORAGE_KEYS.INBOX_SORT, next);
+          renderAll();
+          showToast(next === 'smart' ? 'Sorted: For You (within each date)' : 'Sorted: Latest first');
+        });
+      });
+    }
+
     function getFilteredArticles(statusFilter) {
       const isSearching = Boolean(state.searchQuery.trim());
       const filtered = state.articles.filter(a => {
@@ -954,9 +1106,21 @@
         if (isSearching && !matchesSearchQuery(a, state.searchQuery)) return false;
         return true;
       });
+
+      const useSmartSort = state.inboxSort === 'smart' && statusFilter === 'Pending' && !isSearching;
+      const profile = useSmartSort ? buildPreferenceProfile() : null;
+
       return filtered.slice().sort((a, b) => {
         const dCmp = String(b.date || '').localeCompare(String(a.date || ''));
         if (dCmp !== 0) return dCmp;
+
+        if (useSmartSort && profile && profile.hasFeedback) {
+          const sa = scoreArticlePreference(a, profile);
+          const sb = scoreArticlePreference(b, profile);
+          if (sb.tier !== sa.tier) return sb.tier - sa.tier;
+          if (Math.abs(sb.score - sa.score) > 0.05) return sb.score - sa.score;
+        }
+
         const narCmp = (isNarrativeCard(b) ? 1 : 0) - (isNarrativeCard(a) ? 1 : 0);
         if (narCmp !== 0) return narCmp;
         return String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
@@ -1033,6 +1197,237 @@
       }
     }
 
+    const DISLIKE_REASONS = ['Irrelevant', 'Too local', 'Ad/Classified', 'Duplicate'];
+
+    function normalizeFeedback(val) {
+      const s = String(val || '').trim().toLowerCase();
+      if (s === 'like' || s === 'liked') return 'Like';
+      if (s === 'dislike' || s === 'disliked') return 'Dislike';
+      return '';
+    }
+
+    function renderFeedbackControls(article, opts) {
+      const id = escapeHtml(article.article_id);
+      const fb = normalizeFeedback(article.feedback);
+      const reason = fb === 'Dislike' ? String(article.feedback_reason || '').trim() : '';
+      const isLiked = fb === 'Like';
+      const isDisliked = fb === 'Dislike';
+      const compact = Boolean(opts && opts.compact);
+      const showPicker = isDisliked && state.dislikeReasonOpenFor === article.article_id;
+      const btnPad = compact ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1.5 text-xs';
+
+      const likeCls = isLiked
+        ? 'bg-emerald-600 text-white border-emerald-600 dark:bg-emerald-500 dark:text-zinc-950 dark:border-emerald-500'
+        : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:border-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-400';
+
+      const dislikeCls = isDisliked
+        ? 'bg-rose-600 text-white border-rose-600 dark:bg-rose-500 dark:text-zinc-950 dark:border-rose-500'
+        : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:border-rose-400 hover:text-rose-600 dark:hover:text-rose-400';
+
+      const reasonBadge = (isDisliked && reason && !showPicker)
+        ? `<button type="button" data-fb-open-reasons="1" data-fb-id="${id}" title="Change dislike reason" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 hover:opacity-80">${escapeHtml(reason)}</button>`
+        : '';
+
+      const reasonPicker = showPicker
+        ? `<div class="mt-2 flex flex-wrap items-center gap-1.5">
+            <span class="text-[10px] font-semibold text-zinc-500 dark:text-zinc-400">Why? (optional):</span>
+            ${DISLIKE_REASONS.map(r => {
+              const active = reason === r;
+              return `<button type="button" data-fb-reason="${escapeHtml(r)}" data-fb-id="${id}" class="px-2 py-0.5 rounded-full text-[10px] font-semibold border transition ${
+                active
+                  ? 'bg-rose-600 text-white border-rose-600 dark:bg-rose-500 dark:text-zinc-950 dark:border-rose-500'
+                  : 'bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:border-rose-400'
+              }">${escapeHtml(r)}</button>`;
+            }).join('')}
+            <button type="button" data-fb-dismiss="1" data-fb-id="${id}" title="Dismiss" class="p-0.5 rounded-full text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200">
+              <i data-lucide="x" class="w-3 h-3"></i>
+            </button>
+          </div>`
+        : '';
+
+      return `
+        <div class="feedback-wrap">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-fb-action="Like" data-fb-id="${id}" aria-pressed="${isLiked}" title="Like — show more like this"
+              class="inline-flex items-center gap-1 ${btnPad} rounded-lg font-semibold border transition active:scale-95 ${likeCls}">
+              <i data-lucide="thumbs-up" class="w-3.5 h-3.5"></i>
+              <span>Like</span>
+            </button>
+            <button type="button" data-fb-action="Dislike" data-fb-id="${id}" aria-pressed="${isDisliked}" title="Dislike — show less like this"
+              class="inline-flex items-center gap-1 ${btnPad} rounded-lg font-semibold border transition active:scale-95 ${dislikeCls}">
+              <i data-lucide="thumbs-down" class="w-3.5 h-3.5"></i>
+              <span>Dislike</span>
+            </button>
+            ${reasonBadge}
+          </div>
+          ${reasonPicker}
+        </div>
+      `;
+    }
+
+    function bindFeedbackEvents(container, rerender) {
+      if (!container) return;
+      container.querySelectorAll('button[data-fb-action]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          setArticleFeedback(btn.dataset.fbId, btn.dataset.fbAction, undefined, rerender);
+        });
+      });
+      container.querySelectorAll('button[data-fb-reason]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const art = getArticleById(btn.dataset.fbId);
+          if (!art) return;
+          const nextReason = art.feedback_reason === btn.dataset.fbReason ? '' : btn.dataset.fbReason;
+          setArticleFeedback(btn.dataset.fbId, 'Dislike', nextReason, rerender, true);
+        });
+      });
+      container.querySelectorAll('button[data-fb-open-reasons]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.dislikeReasonOpenFor = btn.dataset.fbId;
+          if (typeof rerender === 'function') rerender();
+        });
+      });
+      container.querySelectorAll('button[data-fb-dismiss]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.dislikeReasonOpenFor = null;
+          if (typeof rerender === 'function') rerender();
+        });
+      });
+    }
+
+    async function persistFeedbackUpdate(articleId, feedback, feedbackReason) {
+      if (!state.apiUrl || !state.isLive) return;
+      try {
+        const res = await fetch(state.apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'updateFeedback',
+            article_id: articleId,
+            feedback: feedback,
+            feedback_reason: feedbackReason || '',
+            key: state.apiKey
+          })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Feedback update failed');
+      } catch (err) {
+        showToast('Offline/Sync warning: feedback saved locally only');
+      }
+    }
+
+    function setArticleFeedback(articleId, targetFeedback, explicitReason, rerender, closePickerAfter) {
+      const article = getArticleById(articleId);
+      if (!article) return;
+
+      const currentFb = normalizeFeedback(article.feedback);
+      let nextFb = targetFeedback;
+      let nextReason = '';
+
+      if (explicitReason !== undefined) {
+        nextFb = 'Dislike';
+        nextReason = String(explicitReason || '').trim();
+        state.dislikeReasonOpenFor = closePickerAfter ? null : articleId;
+      } else if (currentFb === targetFeedback) {
+        nextFb = '';
+        nextReason = '';
+        state.dislikeReasonOpenFor = null;
+      } else if (targetFeedback === 'Dislike') {
+        nextFb = 'Dislike';
+        nextReason = '';
+        state.dislikeReasonOpenFor = articleId;
+      } else {
+        nextFb = 'Like';
+        nextReason = '';
+        state.dislikeReasonOpenFor = null;
+      }
+
+      article.feedback = nextFb;
+      article.feedback_reason = nextReason;
+      article.updated_at = new Date().toISOString();
+
+      if (typeof rerender === 'function') rerender();
+      if (state.modalArticleId === articleId) renderModalFeedbackBar(article);
+      persistFeedbackUpdate(articleId, nextFb, nextReason);
+
+      if (!nextFb) showToast('Feedback cleared');
+      else if (nextFb === 'Like') showToast('Marked as Liked');
+      else if (nextReason) showToast('Disliked · ' + nextReason);
+      else showToast('Marked as Disliked');
+    }
+
+    function renderModalFeedbackBar(article) {
+      const bar = document.getElementById('modalFeedbackBar');
+      if (!bar || !article) return;
+      bar.innerHTML = renderFeedbackControls(article, { compact: true });
+      lucide.createIcons();
+      bindFeedbackEvents(bar, () => {
+        renderModalFeedbackBar(article);
+        if (state.activeTab === 'Timeline') renderTimelineView();
+        else if (state.activeTab === 'Pending' && state.inboxMode === 'swipe' && !state.searchQuery.trim()) renderInboxDeck();
+        else renderListView();
+      });
+    }
+
+    async function deleteArticlesPermanently(articleIds) {
+      const ids = Array.from(new Set((articleIds || []).map(id => String(id || '').trim()).filter(Boolean)));
+      if (ids.length === 0) return;
+
+      const msg = ids.length === 1
+        ? 'Permanently delete this article from Google Sheet? It will not be re-imported on sync.'
+        : `Permanently delete all ${ids.length} discarded articles from Google Sheet? They will not be re-imported on sync.`;
+      if (!window.confirm(msg)) return;
+
+      const idSet = new Set(ids);
+      const prevArticles = state.articles.slice();
+      state.articles = state.articles.filter(a => !idSet.has(a.article_id));
+      state.undoStack = state.undoStack.filter(entry => {
+        if (Array.isArray(entry.batch)) {
+          return !entry.batch.some(b => idSet.has(b.article_id));
+        }
+        return !idSet.has(entry.article_id);
+      });
+      if (state.modalArticleId && idSet.has(state.modalArticleId)) {
+        closeFullTextModal();
+      }
+      renderAll();
+
+      if (!state.apiUrl || !state.isLive) {
+        showToast('Deleted ' + ids.length + ' item' + (ids.length > 1 ? 's' : '') + ' locally');
+        return;
+      }
+
+      setSyncing(true);
+      try {
+        const res = await fetch(state.apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'deleteArticles',
+            article_ids: ids,
+            key: state.apiKey
+          })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Delete failed');
+        if (Array.isArray(data.articles)) {
+          state.articles = data.articles;
+          renderAll();
+        }
+        const delCount = typeof data.deletedCount === 'number' ? data.deletedCount : ids.length;
+        showToast('Permanently deleted ' + delCount + ' item' + (delCount === 1 ? '' : 's'));
+      } catch (err) {
+        state.articles = prevArticles;
+        renderAll();
+        showToast('Delete failed: ' + (err.message || 'Check connection'));
+      } finally {
+        setSyncing(false);
+      }
+    }
+
     async function persistStatusUpdates(updates) {
       if (!state.apiUrl || !state.isLive) return;
       try {
@@ -1077,10 +1472,32 @@
     function undoLastSwipe() {
       const last = state.undoStack.pop();
       if (!last) return;
+      if (Array.isArray(last.batch)) {
+        const updates = [];
+        last.batch.forEach(entry => {
+          const art = getArticleById(entry.article_id);
+          if (art) {
+            art.status = entry.prevStatus;
+            art.updated_at = new Date().toISOString();
+            updates.push({ article_id: entry.article_id, status: entry.prevStatus });
+          }
+        });
+        if (updates.length === 0) return;
+        renderAll();
+        if (state.similarGroupId && state.similarCurrentId) {
+          openSimilarDrawer(state.similarCurrentId);
+        }
+        persistStatusUpdates(updates);
+        showToast('Restored ' + updates.length + ' similar article' + (updates.length > 1 ? 's' : ''));
+        return;
+      }
       const article = getArticleById(last.article_id);
       if (!article) return;
       article.status = last.prevStatus;
       renderAll();
+      if (state.similarGroupId && state.similarCurrentId) {
+        openSimilarDrawer(state.similarCurrentId);
+      }
       persistStatusUpdates([{ article_id: last.article_id, status: last.prevStatus }]);
       showToast('Restored to ' + last.prevStatus);
     }
@@ -1507,6 +1924,24 @@
       document.getElementById('timelineView')?.classList.add('hidden');
 
       const pending = getFilteredArticles('Pending');
+      const prefProfile = state.inboxSort === 'smart' ? buildPreferenceProfile() : null;
+      const sortBar = document.getElementById('swipeSortBar');
+      if (sortBar) {
+        if (pending.length === 0) {
+          sortBar.innerHTML = '';
+          sortBar.classList.add('hidden');
+        } else {
+          sortBar.classList.remove('hidden');
+          const tasteNote = (prefProfile && prefProfile.hasFeedback)
+            ? `${prefProfile.likeCount} liked · ${prefProfile.dislikeCount} disliked`
+            : 'Like/Dislike cards to personalize';
+          sortBar.innerHTML = `
+            <span class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate">${escapeHtml(tasteNote)}</span>
+            ${renderInboxSortToggleHtml('swipe')}
+          `;
+          bindInboxSortToggle(sortBar);
+        }
+      }
 
       if (pending.length === 0) {
         controls.classList.add('hidden');
@@ -1586,6 +2021,9 @@
       const topNarPill = topIsNar
         ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200"><i data-lucide="book-open" class="w-3 h-3"></i> Living Narrative</span>'
         : '';
+      const topMatchPill = (prefProfile && prefProfile.hasFeedback)
+        ? renderMatchBadge(scoreArticlePreference(top, prefProfile).matchLabel)
+        : '';
 
       html += `
         <article id="activeCard" data-id="${escapeHtml(top.article_id)}" class="swipe-card relative z-10 w-full bg-white dark:bg-zinc-900 rounded-3xl border ${topIsNar ? 'border-violet-300 dark:border-violet-800 ring-1 ring-violet-200/70 dark:ring-violet-900/50' : 'border-zinc-200/90 dark:border-zinc-800'} shadow-xl p-5 sm:p-6 flex flex-col justify-between min-h-[420px] sm:min-h-[455px] cursor-grab">
@@ -1600,6 +2038,7 @@
               <div class="flex flex-wrap items-center gap-1.5">
                 ${topNarPill}
                 <span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold ${getCategoryStyle(top.category)}">${escapeHtml(top.category)}</span>
+                ${topMatchPill}
               </div>
               <span class="text-[11px] font-semibold text-zinc-400 dark:text-zinc-500 shrink-0">${pending.length} left</span>
             </div>
@@ -1623,6 +2062,9 @@
 
           <div class="pt-5 space-y-2.5">
             ${similarBanner}
+            <div class="pt-1 border-t border-zinc-100 dark:border-zinc-800/80">
+              ${renderFeedbackControls(top, { compact: true })}
+            </div>
             <button type="button" id="btnCardReadFull" class="w-full py-2.5 px-4 rounded-2xl ${topIsNar ? 'bg-violet-700 dark:bg-violet-500 text-white' : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950'} text-xs sm:text-sm font-semibold hover:opacity-90 active:scale-[0.99] transition flex items-center justify-center gap-2">
               <i data-lucide="${topIsNar ? 'book-open' : 'file-text'}" class="w-4 h-4"></i>
               <span>${topIsNar ? 'Read Chronological Narrative' : 'Read Full Text (Original Language)'}</span>
@@ -1633,6 +2075,7 @@
 
       deck.innerHTML = html;
       lucide.createIcons();
+      bindFeedbackEvents(document.getElementById('activeCard'), renderInboxDeck);
 
       // Bind front-card button clicks (stopping drag interference)
       const readBtn = document.getElementById('btnCardReadFull');
@@ -1682,11 +2125,16 @@
       };
 
       const isFullFeed = state.feedBodyMode === 'full';
+      const showFeedSort = state.activeTab === 'Pending' && !isSearching;
+      const feedPrefProfile = (showFeedSort && state.inboxSort === 'smart') ? buildPreferenceProfile() : null;
       const feedToolbar = `
         <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs">
-          <div class="inline-flex rounded-xl border border-zinc-200 dark:border-zinc-700 overflow-hidden bg-zinc-50 dark:bg-zinc-950">
-            <button type="button" id="btnFeedModeFull" class="px-2.5 py-1 text-[11px] font-semibold transition ${isFullFeed ? 'bg-zinc-900 text-white dark:bg-amber-500 dark:text-zinc-950' : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'}">Full Text</button>
-            <button type="button" id="btnFeedModeSummary" class="px-2.5 py-1 text-[11px] font-semibold transition border-l border-zinc-200 dark:border-zinc-700 ${!isFullFeed ? 'bg-zinc-900 text-white dark:bg-amber-500 dark:text-zinc-950' : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'}">Snippets</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-xl border border-zinc-200 dark:border-zinc-700 overflow-hidden bg-zinc-50 dark:bg-zinc-950">
+              <button type="button" id="btnFeedModeFull" class="px-2.5 py-1 text-[11px] font-semibold transition ${isFullFeed ? 'bg-zinc-900 text-white dark:bg-amber-500 dark:text-zinc-950' : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'}">Full Text</button>
+              <button type="button" id="btnFeedModeSummary" class="px-2.5 py-1 text-[11px] font-semibold transition border-l border-zinc-200 dark:border-zinc-700 ${!isFullFeed ? 'bg-zinc-900 text-white dark:bg-amber-500 dark:text-zinc-950' : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'}">Snippets</button>
+            </div>
+            ${showFeedSort ? renderInboxSortToggleHtml('feed') : ''}
           </div>
           <div class="flex items-center gap-1.5">
             <span class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 hidden sm:inline">Feed Text</span>
@@ -1710,21 +2158,45 @@
         });
         document.getElementById('btnFeedFontDec')?.addEventListener('click', () => applyFeedFontSize(state.feedFontSizePx - 1));
         document.getElementById('btnFeedFontInc')?.addEventListener('click', () => applyFeedFontSize(state.feedFontSizePx + 1));
+        bindInboxSortToggle(listView);
+      };
+
+      const isDiscardedTab = state.activeTab === 'Discarded' && !isSearching;
+      const discardedCountInTab = isDiscardedTab
+        ? state.articles.filter(a => a.status === 'Discarded').length
+        : 0;
+      const discardedToolbar = (isDiscardedTab && discardedCountInTab > 0) ? `
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/60">
+          <span class="text-xs font-semibold text-rose-800 dark:text-rose-200">${discardedCountInTab} discarded item${discardedCountInTab === 1 ? '' : 's'}</span>
+          <button type="button" id="btnDeleteAllDiscarded" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold bg-rose-600 text-white hover:bg-rose-700 active:scale-95 transition">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <span>Delete All Discarded</span>
+          </button>
+        </div>
+      ` : '';
+
+      const bindDiscardedToolbar = () => {
+        document.getElementById('btnDeleteAllDiscarded')?.addEventListener('click', () => {
+          const allDiscardedIds = state.articles
+            .filter(a => a.status === 'Discarded')
+            .map(a => a.article_id);
+          deleteArticlesPermanently(allDiscardedIds);
+        });
       };
 
       if (items.length === 0) {
-        listView.innerHTML = searchBanner + feedToolbar + `
+        listView.innerHTML = searchBanner + discardedToolbar + feedToolbar + `
           <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
             No ${isSearching ? '' : state.activeTab.toLowerCase() + ' '}articles match your filters.
           </div>
         `;
         bindBannerClear();
-      bindFeedToolbar();
+        bindDiscardedToolbar();
         bindFeedToolbar();
         return;
       }
 
-      listView.innerHTML = searchBanner + feedToolbar + items.map(item => {
+      listView.innerHTML = searchBanner + discardedToolbar + feedToolbar + items.map(item => {
         const siblings = getSiblingArticles(item);
         const simBtn = siblings.length > 0
           ? `<button type="button" data-action="similar" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 hover:bg-indigo-100 flex items-center gap-1"><i data-lucide="layers" class="w-3.5 h-3.5"></i> ${siblings.length} Similar</button>`
@@ -1748,11 +2220,15 @@
             ? `<button type="button" data-action="discard" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 hover:bg-rose-100">Discard</button>
                <button type="button" data-action="save" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-200">Save</button>`
             : `<button type="button" data-action="pending" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 hover:bg-amber-200">Restore to Inbox</button>
-               <button type="button" data-action="save" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-200">Save</button>`);
+               <button type="button" data-action="save" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-200">Save</button>
+               <button type="button" data-action="delete" data-id="${escapeHtml(item.article_id)}" title="Permanently delete" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-600 text-white hover:bg-rose-700 inline-flex items-center gap-1"><i data-lucide="trash-2" class="w-3 h-3"></i> Delete</button>`);
 
         const itemIsNar = isNarrativeCard(item);
         const narBadge = itemIsNar
           ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200"><i data-lucide="book-open" class="w-3 h-3"></i> Living Narrative</span>'
+          : '';
+        const matchBadge = (feedPrefProfile && feedPrefProfile.hasFeedback)
+          ? renderMatchBadge(scoreArticlePreference(item, feedPrefProfile).matchLabel)
           : '';
 
         return `
@@ -1761,6 +2237,7 @@
               <div class="flex items-center gap-1.5 flex-wrap">
                 ${narBadge}
                 <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${getCategoryStyle(item.category)}">${escapeHtml(item.category)}</span>
+                ${matchBadge}
                 ${statusBadge}
               </div>
               <span class="text-[11px] text-zinc-500 dark:text-zinc-400">${escapeHtml(item.newspaper)} · ${escapeHtml(item.date)}</span>
@@ -1782,12 +2259,18 @@
               ${simBtn}
               <div class="flex items-center gap-1.5 ml-auto">${actionBtns}</div>
             </div>
+            <div class="pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
+              ${renderFeedbackControls(item, { compact: true })}
+            </div>
           </div>
         `;
       }).join('');
 
       lucide.createIcons();
       bindBannerClear();
+      bindDiscardedToolbar();
+      bindFeedToolbar();
+      bindFeedbackEvents(listView, renderListView);
 
       listView.querySelectorAll('button[data-action]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -1798,6 +2281,7 @@
           else if (act === 'save') updateStatus(id, 'Saved');
           else if (act === 'discard') updateStatus(id, 'Discarded');
           else if (act === 'pending') updateStatus(id, 'Pending');
+          else if (act === 'delete') deleteArticlesPermanently([id]);
         });
       });
     }
@@ -1879,6 +2363,9 @@
                   ${item.status !== 'Saved' ? `<button type="button" data-id="${escapeHtml(item.article_id)}" data-act="save" class="tl-act px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60">Save</button>` : ''}
                   ${item.status !== 'Discarded' ? `<button type="button" data-id="${escapeHtml(item.article_id)}" data-act="discard" class="tl-act px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60">Discard</button>` : ''}
                 </div>
+                <div class="pt-2 border-t border-zinc-200/70 dark:border-zinc-800/80">
+                  ${renderFeedbackControls(item, { compact: true })}
+                </div>
               </div>
             </div>
           `;
@@ -1909,6 +2396,7 @@
 
       tlView.innerHTML = headerBar + cardsHtml;
       lucide.createIcons();
+      bindFeedbackEvents(tlView, renderTimelineView);
 
       document.getElementById('btnTimelineSort')?.addEventListener('click', toggleTimelineSort);
       tlView.querySelectorAll('.tl-open').forEach(el => {
@@ -2097,6 +2585,7 @@
       }
 
       const modal = document.getElementById('fullTextModal');
+      renderModalFeedbackBar(article);
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
@@ -2195,23 +2684,30 @@
       state.similarCurrentId = null;
     }
 
-    function discardOtherPendingSiblings() {
+    function discardAllSimilar() {
       if (!state.similarGroupId || !state.similarCurrentId) return;
-      const others = state.articles.filter(
-        a => a.story_group_id === state.similarGroupId && a.article_id !== state.similarCurrentId && a.status === 'Pending'
+      const targets = state.articles.filter(
+        a => a.story_group_id === state.similarGroupId && a.status !== 'Discarded'
       );
-      if (others.length === 0) {
-        showToast('No other pending versions to discard');
+      if (targets.length === 0) {
+        showToast('All similar articles are already discarded');
         return;
       }
-      const updates = others.map(a => {
+      const nowIso = new Date().toISOString();
+      const batch = [];
+      const updates = targets.map(a => {
+        batch.push({ article_id: a.article_id, prevStatus: a.status, newStatus: 'Discarded' });
         a.status = 'Discarded';
+        a.updated_at = nowIso;
         return { article_id: a.article_id, status: 'Discarded' };
       });
+      state.undoStack.push({ batch: batch });
+      if (state.undoStack.length > 30) state.undoStack.shift();
+
       renderAll();
       persistStatusUpdates(updates);
       openSimilarDrawer(state.similarCurrentId);
-      showToast('Discarded ' + updates.length + ' duplicate version' + (updates.length > 1 ? 's' : ''));
+      showToast('Discarded ' + updates.length + ' similar article' + (updates.length > 1 ? 's' : ''), true);
     }
 
     // =========================================================================
@@ -2602,10 +3098,12 @@
 
       const savedInboxMode = safeGetStorage(STORAGE_KEYS.INBOX_MODE, 'swipe');
       state.inboxMode = (savedInboxMode === 'feed' || savedInboxMode === 'swipe') ? savedInboxMode : 'swipe';
+      const savedInboxSort = safeGetStorage(STORAGE_KEYS.INBOX_SORT, 'smart');
+      state.inboxSort = (savedInboxSort === 'latest' || savedInboxSort === 'smart') ? savedInboxSort : 'smart';
       const savedSourceType = safeGetStorage(STORAGE_KEYS.SOURCE_TYPE, 'ALL');
       state.sourceType = ['ALL', 'NEWSPAPER', 'CIRCULAR'].includes(savedSourceType) ? savedSourceType : 'ALL';
       const savedTlSort = safeGetStorage(STORAGE_KEYS.TIMELINE_SORT, 'asc');
-      state.timelineSort = (savedTlSort === 'desc' || savedTlSort === 'asc') ? savedTlSort : 'asc';
+      state.timelineSort = (savedTlSort === 'desc' || savedTlSort === 'asc') ? savedTlSort : 'desc';
       const savedFeedSize = safeGetStorage(STORAGE_KEYS.FEED_FONT_SIZE);
       applyFeedFontSize(savedFeedSize ? Number(savedFeedSize) : 15);
       const savedFeedMode = safeGetStorage(STORAGE_KEYS.FEED_BODY_MODE);
@@ -2822,7 +3320,7 @@
       document.getElementById('similarDrawer').addEventListener('click', (e) => {
         if (e.target.id === 'similarDrawer') closeSimilarDrawer();
       });
-      document.getElementById('btnDiscardOtherSiblings').addEventListener('click', discardOtherPendingSiblings);
+      document.getElementById('btnDiscardAllSimilar').addEventListener('click', discardAllSimilar);
 
       // Settings Modal Controls
       document.getElementById('btnCloseSettings').addEventListener('click', closeSettingsModal);
