@@ -214,9 +214,9 @@
           <span>Saved</span>
           <span id="badgeSaved" class="px-1.5 py-0.2 text-[10px] rounded-full opacity-80">0</span>
         </button>
-        <button type="button" data-tab="Discarded" class="tab-btn">
-          <span>Discarded</span>
-          <span id="badgeDiscarded" class="px-1.5 py-0.2 text-[10px] rounded-full opacity-80">0</span>
+        <button type="button" data-tab="Read" class="tab-btn">
+          <span>Read</span>
+          <span id="badgeRead" class="px-1.5 py-0.2 text-[10px] rounded-full opacity-80">0</span>
         </button>
         <button type="button" data-tab="Timeline" class="tab-btn">
           <span>Timeline</span>
@@ -265,8 +265,8 @@
 
       <!-- Swipe Controls Bar -->
       <div id="swipeControls" class="w-full max-w-lg flex items-center justify-center gap-4 pb-2">
-        <button id="btnDiscard" type="button" title="Discard (Left Arrow)" class="w-14 h-14 rounded-full bg-white dark:bg-zinc-900 border-2 border-rose-200 dark:border-rose-900/70 text-rose-600 dark:text-rose-400 shadow-md hover:scale-105 active:scale-95 transition flex items-center justify-center">
-          <i data-lucide="x" class="w-7 h-7"></i>
+        <button id="btnDiscard" type="button" title="Mark as Read (Left Arrow)" class="w-14 h-14 rounded-full bg-white dark:bg-zinc-900 border-2 border-sky-200 dark:border-sky-900/70 text-sky-600 dark:text-sky-400 shadow-md hover:scale-105 active:scale-95 transition flex items-center justify-center">
+          <i data-lucide="check-check" class="w-7 h-7"></i>
         </button>
 
         <button id="btnUndo" type="button" title="Undo last swipe (Z)" class="w-11 h-11 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-amber-600 dark:text-amber-400 shadow-sm hover:scale-105 active:scale-95 disabled:opacity-35 disabled:pointer-events-none transition flex items-center justify-center">
@@ -285,7 +285,7 @@
 
       <!-- Subtle Keyboard / Gesture Hint -->
       <p id="gestureHint" class="text-[11px] text-zinc-500 dark:text-zinc-400 text-center pb-1">
-        Swipe <strong class="text-rose-600 dark:text-rose-400">← Discard</strong> · <strong class="text-emerald-600 dark:text-emerald-400">→ Save</strong> · <strong class="text-indigo-600 dark:text-indigo-400">↓ Similar News</strong> · Keys: ← → ↓ Space Z
+        Swipe <strong class="text-sky-600 dark:text-sky-400">← Mark as Read</strong> · <strong class="text-emerald-600 dark:text-emerald-400">→ Save</strong> · <strong class="text-indigo-600 dark:text-indigo-400">↓ Similar News</strong> · Keys: ← → ↓ Space Z
       </p>
     </section>
 
@@ -394,8 +394,8 @@
           <span id="modalSimilarLabel">Similar Articles</span>
         </button>
         <div class="flex items-center gap-2 ml-auto">
-          <button id="btnModalDiscard" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 hover:bg-rose-200 transition flex items-center gap-1.5">
-            <i data-lucide="x" class="w-4 h-4"></i> Discard
+          <button id="btnModalDiscard" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300 hover:bg-sky-200 transition flex items-center gap-1.5">
+            <i data-lucide="check" class="w-4 h-4"></i> Mark as Read
           </button>
           <button id="btnModalSave" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition flex items-center gap-1.5">
             <i data-lucide="bookmark-check" class="w-4 h-4"></i> Save
@@ -426,8 +426,8 @@
       <div id="similarList" class="p-4 overflow-y-auto flex-1 space-y-3"></div>
 
       <div class="px-5 py-3 bg-white dark:bg-zinc-900 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
-        <button id="btnDiscardAllSimilar" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-900 hover:bg-rose-100 transition">
-          Discard All
+        <button id="btnDiscardAllSimilar" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200 dark:border-sky-900 hover:bg-sky-100 transition">
+          Mark All Read
         </button>
         <button id="btnCloseSimilarBottom" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900">
           Done
@@ -595,10 +595,25 @@
           <input id="inputApiKey" type="password" placeholder="Leave blank if OPTIONAL_API_KEY is empty" class="w-full px-3 py-2 text-sm rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
         </div>
 
+        <!-- Hybrid Recommendation Engine: Taste Profile -->
+        <div class="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/80 dark:border-emerald-900/60 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Recommended Reads · Taste Profile
+            </div>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/80 dark:bg-zinc-900 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">Hybrid Engine</span>
+          </div>
+          <p class="text-[11px] text-emerald-800/90 dark:text-emerald-300/90">View &amp; tune boosted/muted topics and your daily Editorial Brief. Strictly applies to <strong>Recommended Reads</strong>—BLW, VVIP, Railways &amp; Tenders stay untouched.</p>
+          <button id="btnOpenTasteProfileFromSettings" type="button" class="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 active:scale-[0.99] transition flex items-center justify-center gap-1.5">
+            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+            <span>Open My Taste Profile</span>
+          </button>
+        </div>
+
         <div class="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs space-y-1.5 text-zinc-600 dark:text-zinc-400">
           <div class="font-bold text-zinc-800 dark:text-zinc-200">How Sync &amp; Living Narratives Work</div>
           <p>1. Daily newspapers and official documents/correspondence are saved directly into <strong>Newspaper App DB</strong> (tab <code>Articles</code>).</p>
-          <p>2. If a new item matches a past record (even if Discarded or Saved), it updates that card in place into an English <strong>Living Narrative</strong> and resurfaces it to Inbox.</p>
+          <p>2. If a new item matches a past record (even if Read or Saved), it updates that card in place into an English <strong>Living Narrative</strong> and resurfaces it to Inbox.</p>
           <p>3. Every Left/Right swipe updates the backing Google Sheet immediately across phone and desktop.</p>
         </div>
 
@@ -609,7 +624,7 @@
             </div>
             <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">Saved Always Kept</span>
           </div>
-          <p class="text-[11px] text-rose-800/80 dark:text-rose-200/80">Delete older Pending/Discarded articles by age. All Saved items are always preserved.</p>
+          <p class="text-[11px] text-rose-800/80 dark:text-rose-200/80">Delete older Pending/Read articles by age. All Saved items are always preserved.</p>
           <div class="flex flex-wrap gap-1.5" id="cleanupPresets">
             <button type="button" data-days="3" class="cleanup-preset px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-rose-200 dark:border-rose-800 bg-white dark:bg-zinc-900 text-rose-700 dark:text-rose-300 hover:bg-rose-100">3+ days ago</button>
             <button type="button" data-days="5" class="cleanup-preset px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-rose-200 dark:border-rose-800 bg-white dark:bg-zinc-900 text-rose-700 dark:text-rose-300 hover:bg-rose-100">5+ days ago</button>
@@ -634,6 +649,50 @@
           <div class="flex items-center gap-2">
             <button id="btnCancelSettings" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700">Cancel</button>
             <button id="btnSaveSettings" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-900 text-white dark:bg-amber-500 dark:text-zinc-950 hover:opacity-90">Save & Connect</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- My Taste Profile Modal (Hybrid Recommendation Engine for Recommended Reads) -->
+  <div id="tasteProfileModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs">
+    <div class="w-full max-w-lg max-h-[88vh] flex flex-col rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800">
+        <div>
+          <h3 class="text-base font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50 flex items-center gap-1.5">
+            <i data-lucide="sparkles" class="w-4 h-4 text-emerald-500"></i> My Taste Profile
+          </h3>
+          <p class="text-[11px] text-zinc-500 dark:text-zinc-400">Shapes <strong>Recommended Reads</strong> only · 75% Personalized + 25% Explore</p>
+        </div>
+        <button id="btnCloseTasteProfile" type="button" class="p-2 rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4 text-xs">
+        <div class="space-y-1.5">
+          <label for="inputNewTopic" class="block font-bold text-zinc-700 dark:text-zinc-300">Track a New Topic</label>
+          <div class="flex gap-2">
+            <input id="inputNewTopic" type="text" placeholder="e.g., AI Regulation, UP Real Estate, Kashi Heritage" class="flex-1 px-3 py-2 text-xs rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+            <button id="btnAddTopicBoost" type="button" class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 text-white hover:bg-emerald-700 shrink-0">+ Boost</button>
+            <button id="btnAddTopicMute" type="button" class="px-3 py-2 rounded-xl font-semibold bg-rose-600 text-white hover:bg-rose-700 shrink-0">Mute</button>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-zinc-700 dark:text-zinc-300">Topic Weights (synced to Preferences tab)</span>
+            <span id="tasteTopicCount" class="text-[10px] font-semibold text-zinc-500"></span>
+          </div>
+          <div id="tasteTopicList" class="space-y-2"></div>
+        </div>
+        <div class="space-y-1.5 pt-2 border-t border-zinc-200 dark:border-zinc-800">
+          <div class="flex items-center justify-between">
+            <label for="inputEditorialBrief" class="font-bold text-zinc-700 dark:text-zinc-300">Living Editorial Brief (Daily PDF Guide)</label>
+            <span class="text-[10px] text-zinc-500">Used when picking Recommended Reads</span>
+          </div>
+          <textarea id="inputEditorialBrief" rows="4" class="w-full px-3 py-2 text-xs leading-relaxed rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40" placeholder="Describe what Recommended Reads you want more or less of..."></textarea>
+          <div class="flex justify-end">
+            <button id="btnSaveEditorialBrief" type="button" class="px-3.5 py-1.5 rounded-xl font-semibold bg-zinc-900 dark:bg-amber-500 text-white dark:text-zinc-950 hover:opacity-90">Save Editorial Brief</button>
           </div>
         </div>
       </div>
@@ -750,6 +809,7 @@
       apiKey: '',
       isLive: false,
       articles: [],
+      preferences: { tags: [], brief: '' },
       activeTab: 'Pending',
       inboxMode: 'swipe',
       inboxSort: 'smart',
@@ -820,6 +880,45 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+    }
+
+    function parseSummaryPoints(raw) {
+      const text = String(raw || '').trim();
+      if (!text) return [];
+
+      // 1. Already line-separated or explicitly bulleted (•, -, *, or (1)/(2) style)
+      const lines = text
+        .split(/\r?\n+/)
+        .map(l => l.replace(/^\s*(?:[•▪▸\-–—*]|\d+[.)]|\(\d+\))\s*/, '').trim())
+        .filter(Boolean);
+      if (lines.length >= 2) return lines;
+
+      // 2. Auto-split existing paragraph summaries cleanly (protecting decimals & abbreviations)
+      const single = lines[0] || text;
+      const safe = single
+        .replace(/\b(Rs|Dr|Mr|Mrs|Ms|St|Jn|Dy|Sr|No|Dt|Prof|Gen|Col|Capt|vs|approx|incl|est|govt|dept|pp|p)\./gi, '$1__DOT__')
+        .replace(/\b([A-Z])\.(?=[A-Z]\.|\s+[A-Z])/g, '$1__DOT__')
+        .replace(/(\d)\.(\d)/g, '$1__DOT__$2');
+
+      let parts = safe
+        .split(/(?<=[.!?।])\s+(?=[A-Z₹0-9"'(अ-ह])|(?:\s*;\s+)/)
+        .map(s => s.replace(/__DOT__/g, '.').trim())
+        .filter(Boolean);
+
+      // Fallback if browser doesn't split or only 1 long sentence exists
+      if (parts.length <= 1 && safe.includes('; ')) {
+        parts = safe.split(/\s*;\s+/).map(s => s.replace(/__DOT__/g, '.').trim()).filter(Boolean);
+      }
+
+      return parts.length ? parts : [single];
+    }
+
+    function renderSummaryPoints(raw, extraClass = '') {
+      const pts = parseSummaryPoints(raw);
+      if (!pts.length) return '';
+      return `<ul class="list-disc pl-4 space-y-1 ${extraClass}">${pts
+        .map(p => `<li>${escapeHtml(p)}</li>`)
+        .join('')}</ul>`;
     }
 
     // =========================================================================
@@ -969,32 +1068,51 @@
       return seen;
     }
 
+    function isRecommendedRead(article) {
+      return Boolean(article && String(article.category || '').trim().toLowerCase() === 'recommended reads');
+    }
+
+    function parseArticleTags(article) {
+      return String((article && article.tags) || '')
+        .split(',')
+        .map(t => t.trim())
+        .filter(Boolean);
+    }
+
     function buildPreferenceProfile() {
-      const catStats = {}; // cat -> { like, dislike }
-      const kwStats = {};  // token -> { like, dislike }
+      const tagWeights = {};
+      const prefTags = (state.preferences && Array.isArray(state.preferences.tags)) ? state.preferences.tags : [];
+      prefTags.forEach(pt => {
+        const k = String(pt.key || '').trim().toLowerCase();
+        if (!k || k === 'explore') return;
+        let w = Number(pt.weight) || 0;
+        if (!pt.locked && pt.updated_at) {
+          const ageDays = (Date.now() - Date.parse(pt.updated_at)) / 86400000;
+          if (!Number.isNaN(ageDays) && ageDays > 30) {
+            const decay = Math.max(0.4, 1 - ((ageDays - 30) / 90));
+            w = w * decay;
+          }
+        }
+        tagWeights[k] = { key: pt.key, weight: w, locked: Boolean(pt.locked) };
+      });
+
+      const kwStats = {};
       let likeCount = 0;
       let dislikeCount = 0;
 
+      // Learn strictly from Recommended Reads feedback so protected categories stay untouched
       state.articles.forEach(a => {
+        if (!isRecommendedRead(a)) return;
         const fb = normalizeFeedback(a.feedback);
         if (!fb) return;
-        const cat = String(a.category || '').trim().toLowerCase();
         if (fb === 'Like') {
           likeCount++;
-          if (cat) {
-            if (!catStats[cat]) catStats[cat] = { like: 0, dislike: 0 };
-            catStats[cat].like++;
-          }
           extractPreferenceTokens(a).forEach(tok => {
             if (!kwStats[tok]) kwStats[tok] = { like: 0, dislike: 0 };
             kwStats[tok].like++;
           });
         } else if (fb === 'Dislike') {
           dislikeCount++;
-          if (cat) {
-            if (!catStats[cat]) catStats[cat] = { like: 0, dislike: 0 };
-            catStats[cat].dislike++;
-          }
           extractPreferenceTokens(a).forEach(tok => {
             if (!kwStats[tok]) kwStats[tok] = { like: 0, dislike: 0 };
             kwStats[tok].dislike++;
@@ -1003,34 +1121,40 @@
       });
 
       return {
-        hasFeedback: (likeCount + dislikeCount) > 0,
+        hasFeedback: (likeCount + dislikeCount) > 0 || Object.keys(tagWeights).length > 0,
         likeCount,
         dislikeCount,
-        catStats,
+        tagWeights,
         kwStats
       };
     }
 
     function scoreArticlePreference(article, profile) {
-      if (!profile || !profile.hasFeedback) {
-        return { tier: 0, score: 0, matchLabel: '' };
+      // Strictly govern Recommended Reads; leave BLW, VVIP, Railways, Tenders & Circulars untouched
+      if (!isRecommendedRead(article) || !profile || !profile.hasFeedback) {
+        return { tier: 0, score: 0, matchLabel: '', matchedTag: '', isExplore: false };
       }
 
       const selfFb = normalizeFeedback(article.feedback);
       const tier = selfFb === 'Like' ? 1 : (selfFb === 'Dislike' ? -1 : 0);
+      const tags = parseArticleTags(article);
+      const isExplore = tags.some(t => t.toLowerCase() === 'explore');
 
       let score = 0;
-      const cat = String(article.category || '').trim().toLowerCase();
-      if (cat && profile.catStats[cat]) {
-        const cs = profile.catStats[cat];
-        // Exclude this article's own feedback vote from category signal
-        const adjLike = cs.like - (selfFb === 'Like' ? 1 : 0);
-        const adjDislike = cs.dislike - (selfFb === 'Dislike' ? 1 : 0);
-        const total = adjLike + adjDislike;
-        if (total > 0) {
-          score += ((adjLike - adjDislike) / total) * 3.0;
-        }
-      }
+      let bestPosTag = '';
+      let bestPosW = 0;
+      let worstNegTag = '';
+      let worstNegW = 0;
+
+      tags.forEach(t => {
+        const lk = t.toLowerCase();
+        if (lk === 'explore') return;
+        const tw = profile.tagWeights[lk];
+        if (!tw) return;
+        score += tw.weight;
+        if (tw.weight > bestPosW) { bestPosW = tw.weight; bestPosTag = tw.key; }
+        if (tw.weight < worstNegW) { worstNegW = tw.weight; worstNegTag = tw.key; }
+      });
 
       let kwNet = 0;
       let kwHits = 0;
@@ -1044,25 +1168,42 @@
         kwHits++;
       });
       if (kwHits > 0) {
-        // Gentle cap so long headlines don't dominate category signal
-        score += Math.max(-3.0, Math.min(3.0, kwNet * 0.85));
+        score += Math.max(-2.0, Math.min(2.0, kwNet * 0.6));
       }
 
       let matchLabel = '';
+      let matchedTag = '';
       if (!selfFb) {
-        if (score >= 1.2) matchLabel = 'Match';
-        else if (score <= -1.2) matchLabel = 'Low Match';
+        if (isExplore && score > -2) {
+          matchLabel = 'Explore';
+          matchedTag = tags.find(t => t.toLowerCase() !== 'explore') || 'New topic';
+        } else if (score >= 1.5) {
+          matchLabel = 'Match';
+          matchedTag = bestPosTag;
+        } else if (score <= -1.5) {
+          matchLabel = 'Low Match';
+          matchedTag = worstNegTag;
+        }
       }
 
-      return { tier, score, matchLabel };
+      return { tier, score, matchLabel, matchedTag, isExplore };
     }
 
-    function renderMatchBadge(matchLabel) {
+    function renderMatchBadge(scoreObj) {
+      if (!scoreObj) return '';
+      const matchLabel = typeof scoreObj === 'string' ? scoreObj : (scoreObj.matchLabel || '');
+      const matchedTag = typeof scoreObj === 'string' ? '' : (scoreObj.matchedTag || '');
+      if (matchLabel === 'Explore') {
+        const txt = matchedTag ? ('Explore · ' + matchedTag) : 'Explore · New topic';
+        return `<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-900/60"><i data-lucide="compass" class="w-2.5 h-2.5"></i> ${escapeHtml(txt)}</span>`;
+      }
       if (matchLabel === 'Match') {
-        return '<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-900/60"><i data-lucide="sparkles" class="w-2.5 h-2.5"></i> For You</span>';
+        const txt = matchedTag ? ('Matches: ' + matchedTag) : 'For You';
+        return `<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-900/60"><i data-lucide="sparkles" class="w-2.5 h-2.5"></i> ${escapeHtml(txt)}</span>`;
       }
       if (matchLabel === 'Low Match') {
-        return '<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700">Low Match</span>';
+        const txt = matchedTag ? ('Muted: ' + matchedTag) : 'Low Match';
+        return `<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700">${escapeHtml(txt)}</span>`;
       }
       return '';
     }
@@ -1176,6 +1317,7 @@
           throw new Error(data.error || 'Backend returned an error.');
         }
         state.articles = Array.isArray(data.articles) ? data.articles : [];
+        if (data.preferences) state.preferences = data.preferences;
         state.isLive = true;
         updateConnectionBadge();
         renderAll();
@@ -1197,7 +1339,7 @@
       }
     }
 
-    const DISLIKE_REASONS = ['Irrelevant', 'Too local', 'Ad/Classified', 'Duplicate'];
+    const DISLIKE_REASONS = ['Not my topic', 'Too political', 'Crime/gossip', 'Already knew', 'Irrelevant', 'Too local'];
 
     function normalizeFeedback(val) {
       const s = String(val || '').trim().toLowerCase();
@@ -1314,6 +1456,7 @@
         });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Feedback update failed');
+        if (data.preferences) state.preferences = data.preferences;
       } catch (err) {
         showToast('Offline/Sync warning: feedback saved locally only');
       }
@@ -1349,6 +1492,29 @@
       article.feedback_reason = nextReason;
       article.updated_at = new Date().toISOString();
 
+      if (isRecommendedRead(article) && currentFb !== nextFb) {
+        const artTags = parseArticleTags(article).filter(t => t.toLowerCase() !== 'explore');
+        let deltaW = 0;
+        if (currentFb === 'Like') deltaW -= 3;
+        else if (currentFb === 'Dislike') deltaW += 3;
+        if (nextFb === 'Like') deltaW += 3;
+        else if (nextFb === 'Dislike') deltaW -= 3;
+        if (artTags.length && deltaW !== 0) {
+          if (!state.preferences) state.preferences = { tags: [], brief: '' };
+          if (!Array.isArray(state.preferences.tags)) state.preferences.tags = [];
+          artTags.forEach(t => {
+            const lk = t.toLowerCase();
+            let entry = state.preferences.tags.find(p => String(p.key || '').toLowerCase() === lk);
+            if (entry) {
+              if (!entry.locked) entry.weight = Math.max(-10, Math.min(10, (Number(entry.weight) || 0) + deltaW));
+              entry.updated_at = article.updated_at;
+            } else {
+              state.preferences.tags.push({ key: t, type: 'tag', weight: deltaW, likes: nextFb === 'Like' ? 1 : 0, dislikes: nextFb === 'Dislike' ? 1 : 0, saves: 0, locked: false, updated_at: article.updated_at, notes: '' });
+            }
+          });
+        }
+      }
+
       if (typeof rerender === 'function') rerender();
       if (state.modalArticleId === articleId) renderModalFeedbackBar(article);
       persistFeedbackUpdate(articleId, nextFb, nextReason);
@@ -1378,7 +1544,7 @@
 
       const msg = ids.length === 1
         ? 'Permanently delete this article from Google Sheet? It will not be re-imported on sync.'
-        : `Permanently delete all ${ids.length} discarded articles from Google Sheet? They will not be re-imported on sync.`;
+        : `Permanently delete all ${ids.length} read articles from Google Sheet? They will not be re-imported on sync.`;
       if (!window.confirm(msg)) return;
 
       const idSet = new Set(ids);
@@ -1464,7 +1630,7 @@
       persistStatusUpdates([{ article_id: articleId, status: newStatus }]);
 
       if (pushToUndo !== false) {
-        const label = newStatus === 'Saved' ? 'Saved article' : (newStatus === 'Discarded' ? 'Discarded article' : 'Moved to Inbox');
+        const label = newStatus === 'Saved' ? 'Saved article' : (newStatus === 'Read' ? 'Marked as read' : 'Moved to Inbox');
         showToast(label, true);
       }
     }
@@ -1642,14 +1808,14 @@
       const saved = hasActiveFilter
         ? getFilteredArticles('Saved').length
         : state.articles.filter((a) => a.status === 'Saved').length;
-      const discarded = hasActiveFilter
-        ? getFilteredArticles('Discarded').length
-        : state.articles.filter((a) => a.status === 'Discarded').length;
+      const readCount = hasActiveFilter
+        ? getFilteredArticles('Read').length
+        : state.articles.filter((a) => a.status === 'Read').length;
       const timelines = getTimelineGroups().length;
 
       document.getElementById('badgePending').textContent = pending;
       document.getElementById('badgeSaved').textContent = saved;
-      document.getElementById('badgeDiscarded').textContent = discarded;
+      document.getElementById('badgeRead').textContent = readCount;
       const badgeTl = document.getElementById('badgeTimeline');
       if (badgeTl) badgeTl.textContent = timelines;
       updateInboxModeToggleUI();
@@ -2022,14 +2188,14 @@
         ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200"><i data-lucide="book-open" class="w-3 h-3"></i> Living Narrative</span>'
         : '';
       const topMatchPill = (prefProfile && prefProfile.hasFeedback)
-        ? renderMatchBadge(scoreArticlePreference(top, prefProfile).matchLabel)
+        ? renderMatchBadge(scoreArticlePreference(top, prefProfile))
         : '';
 
       html += `
         <article id="activeCard" data-id="${escapeHtml(top.article_id)}" class="swipe-card relative z-10 w-full bg-white dark:bg-zinc-900 rounded-3xl border ${topIsNar ? 'border-violet-300 dark:border-violet-800 ring-1 ring-violet-200/70 dark:ring-violet-900/50' : 'border-zinc-200/90 dark:border-zinc-800'} shadow-xl p-5 sm:p-6 flex flex-col justify-between min-h-[420px] sm:min-h-[455px] cursor-grab">
           <!-- Directional Overlay Stamps -->
           <div id="stampSave" class="stamp absolute top-6 left-5 z-20 px-3.5 py-1 rounded-xl border-4 border-emerald-500 text-emerald-600 dark:text-emerald-400 font-black text-xl tracking-widest -rotate-12 bg-white/90 dark:bg-zinc-900/90">SAVE</div>
-          <div id="stampDiscard" class="stamp absolute top-6 right-5 z-20 px-3.5 py-1 rounded-xl border-4 border-rose-500 text-rose-600 dark:text-rose-400 font-black text-xl tracking-widest rotate-12 bg-white/90 dark:bg-zinc-900/90">DISCARD</div>
+          <div id="stampDiscard" class="stamp absolute top-6 right-5 z-20 px-3.5 py-1 rounded-xl border-4 border-sky-500 text-sky-600 dark:text-sky-400 font-black text-xl tracking-widest rotate-12 bg-white/90 dark:bg-zinc-900/90">READ</div>
           <div id="stampSimilar" class="stamp absolute top-6 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1 rounded-xl border-2 border-indigo-500 text-indigo-600 dark:text-indigo-300 font-bold text-xs tracking-wide bg-indigo-50/95 dark:bg-indigo-950/95">SIMILAR ARTICLES ↓</div>
 
           <div class="space-y-3.5">
@@ -2055,9 +2221,9 @@
             </h2>
 
             <!-- Summary -->
-            <p class="text-sm sm:text-[15px] text-zinc-600 dark:text-zinc-300 leading-relaxed">
-              ${escapeHtml(top.summary)}
-            </p>
+            <div class="text-sm sm:text-[15px] text-zinc-600 dark:text-zinc-300 leading-relaxed">
+              ${renderSummaryPoints(top.summary)}
+            </div>
           </div>
 
           <div class="pt-5 space-y-2.5">
@@ -2106,7 +2272,7 @@
       const items = getFilteredArticles(isSearching ? null : state.activeTab);
       const searchBanner = isSearching ? `
         <div class="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/60 text-xs">
-          <span class="font-semibold text-amber-900 dark:text-amber-200">Found ${items.length} result${items.length === 1 ? '' : 's'} across Inbox, Saved & Discarded</span>
+          <span class="font-semibold text-amber-900 dark:text-amber-200">Found ${items.length} result${items.length === 1 ? '' : 's'} across Inbox, Saved &amp; Read</span>
           <button type="button" id="btnClearSearchBanner" class="px-2.5 py-1 rounded-lg font-semibold bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100">Clear</button>
         </div>
       ` : '';
@@ -2135,6 +2301,7 @@
               <button type="button" id="btnFeedModeSummary" class="px-2.5 py-1 text-[11px] font-semibold transition border-l border-zinc-200 dark:border-zinc-700 ${!isFullFeed ? 'bg-zinc-900 text-white dark:bg-amber-500 dark:text-zinc-950' : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'}">Snippets</button>
             </div>
             ${showFeedSort ? renderInboxSortToggleHtml('feed') : ''}
+            <button type="button" id="btnFeedTasteProfile" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-900/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition"><i data-lucide="sliders-horizontal" class="w-3 h-3"></i><span>Taste Profile</span></button>
           </div>
           <div class="flex items-center gap-1.5">
             <span class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 hidden sm:inline">Feed Text</span>
@@ -2159,44 +2326,45 @@
         document.getElementById('btnFeedFontDec')?.addEventListener('click', () => applyFeedFontSize(state.feedFontSizePx - 1));
         document.getElementById('btnFeedFontInc')?.addEventListener('click', () => applyFeedFontSize(state.feedFontSizePx + 1));
         bindInboxSortToggle(listView);
+        document.getElementById('btnFeedTasteProfile')?.addEventListener('click', openTasteProfileModal);
       };
 
-      const isDiscardedTab = state.activeTab === 'Discarded' && !isSearching;
-      const discardedCountInTab = isDiscardedTab
-        ? state.articles.filter(a => a.status === 'Discarded').length
+      const isReadTab = state.activeTab === 'Read' && !isSearching;
+      const readCountInTab = isReadTab
+        ? state.articles.filter(a => a.status === 'Read').length
         : 0;
-      const discardedToolbar = (isDiscardedTab && discardedCountInTab > 0) ? `
+      const readToolbar = (isReadTab && readCountInTab > 0) ? `
         <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/60">
-          <span class="text-xs font-semibold text-rose-800 dark:text-rose-200">${discardedCountInTab} discarded item${discardedCountInTab === 1 ? '' : 's'}</span>
-          <button type="button" id="btnDeleteAllDiscarded" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold bg-rose-600 text-white hover:bg-rose-700 active:scale-95 transition">
+          <span class="text-xs font-semibold text-rose-800 dark:text-rose-200">${readCountInTab} read item${readCountInTab === 1 ? '' : 's'}</span>
+          <button type="button" id="btnDeleteAllRead" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold bg-rose-600 text-white hover:bg-rose-700 active:scale-95 transition">
             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-            <span>Delete All Discarded</span>
+            <span>Delete All Read</span>
           </button>
         </div>
       ` : '';
 
-      const bindDiscardedToolbar = () => {
-        document.getElementById('btnDeleteAllDiscarded')?.addEventListener('click', () => {
-          const allDiscardedIds = state.articles
-            .filter(a => a.status === 'Discarded')
+      const bindReadToolbar = () => {
+        document.getElementById('btnDeleteAllRead')?.addEventListener('click', () => {
+          const allReadIds = state.articles
+            .filter(a => a.status === 'Read')
             .map(a => a.article_id);
-          deleteArticlesPermanently(allDiscardedIds);
+          deleteArticlesPermanently(allReadIds);
         });
       };
 
       if (items.length === 0) {
-        listView.innerHTML = searchBanner + discardedToolbar + feedToolbar + `
+        listView.innerHTML = searchBanner + readToolbar + feedToolbar + `
           <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
             No ${isSearching ? '' : state.activeTab.toLowerCase() + ' '}articles match your filters.
           </div>
         `;
         bindBannerClear();
-        bindDiscardedToolbar();
+        bindReadToolbar();
         bindFeedToolbar();
         return;
       }
 
-      listView.innerHTML = searchBanner + discardedToolbar + feedToolbar + items.map(item => {
+      listView.innerHTML = searchBanner + readToolbar + feedToolbar + items.map(item => {
         const siblings = getSiblingArticles(item);
         const simBtn = siblings.length > 0
           ? `<button type="button" data-action="similar" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 hover:bg-indigo-100 flex items-center gap-1"><i data-lucide="layers" class="w-3.5 h-3.5"></i> ${siblings.length} Similar</button>`
@@ -2206,8 +2374,8 @@
           ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${
               item.status === 'Saved'
                 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200'
-                : (item.status === 'Discarded'
-                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200'
+                : (item.status === 'Read'
+                  ? 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200'
                   : 'bg-zinc-200 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200')
             }">${item.status === 'Pending' ? 'Inbox' : item.status}</span>`
           : '';
@@ -2215,9 +2383,9 @@
         const effectiveStatus = isSearching ? item.status : state.activeTab;
         const actionBtns = effectiveStatus === 'Saved'
           ? `<button type="button" data-action="pending" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200">Move to Inbox</button>
-             <button type="button" data-action="discard" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 hover:bg-rose-100">Discard</button>`
+             <button type="button" data-action="discard" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 hover:bg-sky-100">Mark as Read</button>`
           : (effectiveStatus === 'Pending'
-            ? `<button type="button" data-action="discard" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 hover:bg-rose-100">Discard</button>
+            ? `<button type="button" data-action="discard" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 hover:bg-sky-100">Mark as Read</button>
                <button type="button" data-action="save" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-200">Save</button>`
             : `<button type="button" data-action="pending" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 hover:bg-amber-200">Restore to Inbox</button>
                <button type="button" data-action="save" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-200">Save</button>
@@ -2227,12 +2395,14 @@
         const narBadge = itemIsNar
           ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200"><i data-lucide="book-open" class="w-3 h-3"></i> Living Narrative</span>'
           : '';
-        const matchBadge = (feedPrefProfile && feedPrefProfile.hasFeedback)
-          ? renderMatchBadge(scoreArticlePreference(item, feedPrefProfile).matchLabel)
-          : '';
+        const itemScoreObj = (feedPrefProfile && feedPrefProfile.hasFeedback)
+          ? scoreArticlePreference(item, feedPrefProfile)
+          : null;
+        const matchBadge = itemScoreObj ? renderMatchBadge(itemScoreObj) : '';
+        const isDemoted = Boolean(itemScoreObj && itemScoreObj.matchLabel === 'Low Match');
 
         return `
-          <div class="bg-white dark:bg-zinc-900 rounded-2xl border ${itemIsNar ? 'border-violet-300 dark:border-violet-800' : 'border-zinc-200 dark:border-zinc-800'} p-4 shadow-xs space-y-2.5">
+          <div class="bg-white dark:bg-zinc-900 rounded-2xl border ${itemIsNar ? 'border-violet-300 dark:border-violet-800' : 'border-zinc-200 dark:border-zinc-800'} ${isDemoted ? 'opacity-65 hover:opacity-100 transition-opacity' : ''} p-4 shadow-xs space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-1.5 flex-wrap">
                 ${narBadge}
@@ -2252,7 +2422,7 @@
                   : escapeHtml(raw);
                 return `<div class="feed-full-text text-zinc-800 dark:text-zinc-200 pt-0.5">${bodyHtml}</div>`;
               }
-              return `<p class="feed-summary text-zinc-600 dark:text-zinc-300">${escapeHtml(item.summary)}</p>`;
+              return `<div class="feed-summary text-zinc-600 dark:text-zinc-300">${renderSummaryPoints(item.summary)}</div>`;
             })()}
             <div class="pt-1 flex flex-wrap items-center gap-2">
               <button type="button" data-action="read" data-id="${escapeHtml(item.article_id)}" class="px-3 py-1 rounded-lg text-[11px] font-semibold ${itemIsNar ? 'bg-violet-700 text-white dark:bg-violet-500' : 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'}">${itemIsNar ? 'Read Narrative' : 'Read Full Text'}</button>
@@ -2268,7 +2438,7 @@
 
       lucide.createIcons();
       bindBannerClear();
-      bindDiscardedToolbar();
+      bindReadToolbar();
       bindFeedToolbar();
       bindFeedbackEvents(listView, renderListView);
 
@@ -2279,7 +2449,7 @@
           if (act === 'read') openFullTextModal(id);
           else if (act === 'similar') openSimilarDrawer(id);
           else if (act === 'save') updateStatus(id, 'Saved');
-          else if (act === 'discard') updateStatus(id, 'Discarded');
+          else if (act === 'discard') updateStatus(id, 'Read');
           else if (act === 'pending') updateStatus(id, 'Pending');
           else if (act === 'delete') deleteArticlesPermanently([id]);
         });
@@ -2338,8 +2508,8 @@
           const isLast = idx === ordered.length - 1;
           const statusCls = item.status === 'Saved'
             ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-            : (item.status === 'Discarded'
-              ? 'bg-zinc-200/80 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+            : (item.status === 'Read'
+              ? 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
               : 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300');
           return `
             <div class="relative pl-6 ${isLast ? '' : 'pb-4'}">
@@ -2357,11 +2527,11 @@
                   <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${statusCls}">${escapeHtml(item.status)}</span>
                 </div>
                 <h4 class="text-sm font-bold leading-snug text-zinc-900 dark:text-zinc-100 cursor-pointer tl-open" data-id="${escapeHtml(item.article_id)}">${escapeHtml(item.headline)}</h4>
-                <p class="text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">${escapeHtml(item.summary)}</p>
+                <div class="text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">${renderSummaryPoints(item.summary)}</div>
                 <div class="flex flex-wrap items-center gap-1.5 pt-1">
                   <button type="button" data-id="${escapeHtml(item.article_id)}" class="tl-open px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800">Read Full Text</button>
                   ${item.status !== 'Saved' ? `<button type="button" data-id="${escapeHtml(item.article_id)}" data-act="save" class="tl-act px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60">Save</button>` : ''}
-                  ${item.status !== 'Discarded' ? `<button type="button" data-id="${escapeHtml(item.article_id)}" data-act="discard" class="tl-act px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60">Discard</button>` : ''}
+                  ${item.status !== 'Read' ? `<button type="button" data-id="${escapeHtml(item.article_id)}" data-act="discard" class="tl-act px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-900/60">Mark as Read</button>` : ''}
                 </div>
                 <div class="pt-2 border-t border-zinc-200/70 dark:border-zinc-800/80">
                   ${renderFeedbackControls(item, { compact: true })}
@@ -2409,7 +2579,7 @@
           const id = btn.dataset.id;
           const act = btn.dataset.act;
           if (act === 'save') updateStatus(id, 'Saved');
-          else if (act === 'discard') updateStatus(id, 'Discarded');
+          else if (act === 'discard') updateStatus(id, 'Read');
         });
       });
     }
@@ -2492,7 +2662,7 @@
         if (dx > 95) {
           animateAndSwipe('Saved');
         } else if (dx < -95) {
-          animateAndSwipe('Discarded');
+          animateAndSwipe('Read');
         } else {
           cardEl.style.transform = '';
           stampSave.style.opacity = 0;
@@ -2543,7 +2713,7 @@
 
       document.getElementById('modalMeta').textContent = article.newspaper + ' · ' + article.date;
       document.getElementById('modalHeadline').textContent = article.headline;
-      document.getElementById('modalSummary').textContent = article.summary;
+      document.getElementById('modalSummary').innerHTML = renderSummaryPoints(article.summary);
 
       const isNar = isNarrativeCard(article);
       const narBadgeEl = document.getElementById('modalNarrativeBadge');
@@ -2618,8 +2788,8 @@
         const isCurrent = item.article_id === articleId;
         const statusColor = item.status === 'Saved'
           ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200'
-          : (item.status === 'Discarded'
-            ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200'
+          : (item.status === 'Read'
+            ? 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200'
             : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300');
 
         return `
@@ -2632,14 +2802,14 @@
               <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${statusColor}">${escapeHtml(item.status)}</span>
             </div>
             <h4 class="text-sm font-bold leading-snug">${escapeHtml(item.headline)}</h4>
-            <p class="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">${escapeHtml(item.summary)}</p>
+            <div class="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">${renderSummaryPoints(item.summary)}</div>
             <details class="group">
               <summary class="cursor-pointer text-xs font-semibold text-indigo-600 dark:text-indigo-400 select-none">Show Original Full Text</summary>
               <div class="mt-2 pt-2 border-t border-zinc-100 dark:border-zinc-800 full-text-body text-zinc-800 dark:text-zinc-200">${escapeHtml(item.full_text)}</div>
             </details>
             <div class="flex items-center gap-2 pt-1">
               <button type="button" data-sim-act="Saved" data-id="${escapeHtml(item.article_id)}" class="px-3 py-1 rounded-lg text-[11px] font-semibold bg-emerald-600 text-white hover:bg-emerald-700">Save</button>
-              <button type="button" data-sim-act="Discarded" data-id="${escapeHtml(item.article_id)}" class="px-3 py-1 rounded-lg text-[11px] font-semibold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 hover:bg-rose-200">Discard</button>
+              <button type="button" data-sim-act="Read" data-id="${escapeHtml(item.article_id)}" class="px-3 py-1 rounded-lg text-[11px] font-semibold bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300 hover:bg-sky-200">Mark as Read</button>
               <button type="button" data-sim-copy="${escapeHtml(item.article_id)}"
                 class="ml-auto px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700">
                 Copy Text
@@ -2687,19 +2857,19 @@
     function discardAllSimilar() {
       if (!state.similarGroupId || !state.similarCurrentId) return;
       const targets = state.articles.filter(
-        a => a.story_group_id === state.similarGroupId && a.status !== 'Discarded'
+        a => a.story_group_id === state.similarGroupId && a.status !== 'Read'
       );
       if (targets.length === 0) {
-        showToast('All similar articles are already discarded');
+        showToast('All similar articles are already marked as read');
         return;
       }
       const nowIso = new Date().toISOString();
       const batch = [];
       const updates = targets.map(a => {
-        batch.push({ article_id: a.article_id, prevStatus: a.status, newStatus: 'Discarded' });
-        a.status = 'Discarded';
+        batch.push({ article_id: a.article_id, prevStatus: a.status, newStatus: 'Read' });
+        a.status = 'Read';
         a.updated_at = nowIso;
-        return { article_id: a.article_id, status: 'Discarded' };
+        return { article_id: a.article_id, status: 'Read' };
       });
       state.undoStack.push({ batch: batch });
       if (state.undoStack.length > 30) state.undoStack.shift();
@@ -2707,7 +2877,7 @@
       renderAll();
       persistStatusUpdates(updates);
       openSimilarDrawer(state.similarCurrentId);
-      showToast('Discarded ' + updates.length + ' similar article' + (updates.length > 1 ? 's' : ''), true);
+      showToast('Marked as read: ' + updates.length + ' similar article' + (updates.length > 1 ? 's' : ''), true);
     }
 
     // =========================================================================
@@ -2798,6 +2968,139 @@
         renderAll();
         updateCleanupPreview();
         showToast(`Demo: Deleted ${deletedCount} • Kept ${keptSavedCount} saved`);
+      }
+    }
+
+    function openTasteProfileModal() {
+      closeSettingsModal();
+      renderTasteProfileModal();
+      const m = document.getElementById('tasteProfileModal');
+      if (!m) return;
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeTasteProfileModal() {
+      const m = document.getElementById('tasteProfileModal');
+      if (!m) return;
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function renderTasteProfileModal() {
+      const listEl = document.getElementById('tasteTopicList');
+      const countEl = document.getElementById('tasteTopicCount');
+      const briefEl = document.getElementById('inputEditorialBrief');
+      if (!listEl) return;
+
+      const tags = (state.preferences && Array.isArray(state.preferences.tags)) ? state.preferences.tags.slice() : [];
+      tags.sort((a, b) => (Number(b.weight) || 0) - (Number(a.weight) || 0));
+      if (countEl) countEl.textContent = `${tags.length} topic${tags.length === 1 ? '' : 's'}`;
+      if (briefEl) briefEl.value = (state.preferences && state.preferences.brief) || '';
+
+      if (tags.length === 0) {
+        listEl.innerHTML = '<div class="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-500 text-center">No topics tracked yet. Like/Dislike Recommended Reads or add a topic above.</div>';
+        return;
+      }
+
+      listEl.innerHTML = tags.map(t => {
+        const w = Number(t.weight) || 0;
+        const badgeCls = w > 0
+          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+          : (w < 0 ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300');
+        const sign = w > 0 ? '+' : '';
+        const kEsc = escapeHtml(t.key);
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-bold text-zinc-900 dark:text-zinc-100">${kEsc}</span>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${badgeCls}">${sign}${w}</span>
+                ${t.locked ? '<span class="text-[10px] font-semibold text-amber-600 dark:text-amber-400">Pinned</span>' : ''}
+              </div>
+              <div class="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">👍 ${t.likes || 0} · 👎 ${t.dislikes || 0} · 🔖 ${t.saves || 0}${t.notes ? ' · ' + escapeHtml(t.notes) : ''}</div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-tp-action="boost" data-tp-key="${kEsc}" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100">Boost</button>
+              <button type="button" data-tp-action="mute" data-tp-key="${kEsc}" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 hover:bg-rose-100">Mute</button>
+              <button type="button" data-tp-action="reset" data-tp-key="${kEsc}" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-zinc-200/70 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-300/70">Reset</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('button[data-tp-action]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.tpKey;
+          const act = btn.dataset.tpAction;
+          if (act === 'boost') savePreferenceTopic(key, 5, true, 'Boosted in Taste Profile');
+          else if (act === 'mute') savePreferenceTopic(key, -5, true, 'Muted in Taste Profile');
+          else if (act === 'reset') savePreferenceTopic(key, 0, false, 'Reset to neutral');
+        });
+      });
+    }
+
+    async function savePreferenceTopic(key, weight, locked, notes) {
+      const cleanKey = String(key || '').trim();
+      if (!cleanKey) return;
+      if (!state.preferences) state.preferences = { tags: [], brief: '' };
+      if (!Array.isArray(state.preferences.tags)) state.preferences.tags = [];
+      const lk = cleanKey.toLowerCase();
+      const existing = state.preferences.tags.find(p => String(p.key || '').toLowerCase() === lk);
+      const nowIso = new Date().toISOString();
+      if (existing) {
+        existing.weight = weight;
+        existing.locked = locked;
+        existing.updated_at = nowIso;
+        if (notes !== undefined) existing.notes = notes;
+      } else {
+        state.preferences.tags.push({ key: cleanKey, type: 'tag', weight, likes: 0, dislikes: 0, saves: 0, locked, updated_at: nowIso, notes: notes || '' });
+      }
+      renderTasteProfileModal();
+      renderAll();
+
+      if (!state.apiUrl || !state.isLive) {
+        showToast('Saved locally (Demo mode)');
+        return;
+      }
+      try {
+        const res = await fetch(state.apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'updatePreference', topic: cleanKey, weight, locked, notes, key: state.apiKey })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Failed to update preference');
+        if (data.preferences) state.preferences = data.preferences;
+        renderTasteProfileModal();
+        showToast(`Updated "${cleanKey}"`);
+      } catch (err) {
+        showToast('Sync warning: preference saved locally only');
+      }
+    }
+
+    async function saveEditorialBrief() {
+      const el = document.getElementById('inputEditorialBrief');
+      const brief = el ? el.value.trim() : '';
+      if (!state.preferences) state.preferences = { tags: [], brief: '' };
+      state.preferences.brief = brief;
+      if (!state.apiUrl || !state.isLive) {
+        showToast('Editorial Brief saved locally');
+        return;
+      }
+      try {
+        const res = await fetch(state.apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'updateBrief', brief, key: state.apiKey })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Failed to save brief');
+        if (data.preferences) state.preferences = data.preferences;
+        showToast('Editorial Brief saved to Sheet');
+      } catch (err) {
+        showToast('Sync warning: brief saved locally only');
       }
     }
 
@@ -3124,6 +3427,28 @@
         });
       });
 
+      // Taste Profile modal bindings
+      document.getElementById('btnOpenTasteProfileFromSettings')?.addEventListener('click', openTasteProfileModal);
+      document.getElementById('btnCloseTasteProfile')?.addEventListener('click', closeTasteProfileModal);
+      document.getElementById('tasteProfileModal')?.addEventListener('click', (e) => {
+        if (e.target && e.target.id === 'tasteProfileModal') closeTasteProfileModal();
+      });
+      document.getElementById('btnAddTopicBoost')?.addEventListener('click', () => {
+        const inp = document.getElementById('inputNewTopic');
+        const val = inp ? inp.value.trim() : '';
+        if (!val) return;
+        inp.value = '';
+        savePreferenceTopic(val, 5, true, 'Tracked manually');
+      });
+      document.getElementById('btnAddTopicMute')?.addEventListener('click', () => {
+        const inp = document.getElementById('inputNewTopic');
+        const val = inp ? inp.value.trim() : '';
+        if (!val) return;
+        inp.value = '';
+        savePreferenceTopic(val, -5, true, 'Muted manually');
+      });
+      document.getElementById('btnSaveEditorialBrief')?.addEventListener('click', saveEditorialBrief);
+
       // Collapsible category sidebar
       document.getElementById('btnToggleCategories')?.addEventListener('click', () => toggleCategorySidebar());
       document.getElementById('btnCloseCategories')?.addEventListener('click', () => toggleCategorySidebar(false));
@@ -3203,7 +3528,7 @@
       });
 
       // Swipe Buttons
-      document.getElementById('btnDiscard').addEventListener('click', () => animateAndSwipe('Discarded'));
+      document.getElementById('btnDiscard').addEventListener('click', () => animateAndSwipe('Read'));
       document.getElementById('btnSave').addEventListener('click', () => animateAndSwipe('Saved'));
       document.getElementById('btnUndo').addEventListener('click', undoLastSwipe);
       document.getElementById('btnUndoTop').addEventListener('click', undoLastSwipe);
@@ -3288,7 +3613,7 @@
       document.getElementById('btnModalDiscard').addEventListener('click', () => {
         const id = state.modalArticleId;
         closeFullTextModal();
-        if (id) updateStatus(id, 'Discarded');
+        if (id) updateStatus(id, 'Read');
       });
       document.getElementById('btnModalSave').addEventListener('click', () => {
         const id = state.modalArticleId;
@@ -3382,7 +3707,7 @@
           return;
         }
         if (state.activeTab === 'Pending') {
-          if (e.key === 'ArrowLeft') { e.preventDefault(); animateAndSwipe('Discarded'); }
+          if (e.key === 'ArrowLeft') { e.preventDefault(); animateAndSwipe('Read'); }
           else if (e.key === 'ArrowRight') { e.preventDefault(); animateAndSwipe('Saved'); }
           else if (e.key === 'ArrowDown') {
             const pending = getFilteredArticles('Pending');

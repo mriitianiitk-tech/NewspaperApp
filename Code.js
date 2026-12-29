@@ -26,6 +26,7 @@ const CONFIG = {
   // Exact Google Sheet ID for My Projects/Newspaper-App/Newspaper App DB
   DB_SHEET_ID: '1jlPRLYywrqAu98HOkHbiI0tjP3RTCXcThTLPd5jFiG0',
   DB_TAB_NAME: 'Articles',
+  PREFS_TAB_NAME: 'Preferences',
 
   // Optional: Set a secret token here and enter the same token in the Web App Settings.
   // Leave empty ('') for no token check.
@@ -44,8 +45,32 @@ const HEADERS = [
   'status',
   'updated_at',
   'feedback',
-  'feedback_reason'
+  'feedback_reason',
+  'tags'
 ];
+
+const PREFS_HEADERS = [
+  'key',
+  'type',
+  'weight',
+  'likes',
+  'dislikes',
+  'saves',
+  'locked',
+  'updated_at',
+  'notes'
+];
+
+function isRecommendedReadCategory_(cat) {
+  return String(cat || '').trim().toLowerCase() === 'recommended reads';
+}
+
+function parseTags_(raw) {
+  return String(raw || '')
+    .split(',')
+    .map(function (t) { return t.trim(); })
+    .filter(function (t) { return Boolean(t); });
+}
 
 /**
  * Helper to verify optional API key.
@@ -113,6 +138,236 @@ function getDeletedIdsMap_() {
     }
   }
   return map;
+}
+
+
+function getPreferencesSheet_() {
+  const ss = SpreadsheetApp.openById(CONFIG.DB_SHEET_ID);
+  let sheet = ss.getSheetByName(CONFIG.PREFS_TAB_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(CONFIG.PREFS_TAB_NAME);
+    sheet.appendRow(PREFS_HEADERS);
+    sheet.setFrozenRows(1);
+  } else if (sheet.getLastRow() === 0) {
+    sheet.appendRow(PREFS_HEADERS);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function readPreferences_() {
+  const sheet = getPreferencesSheet_();
+  const lastRow = sheet.getLastRow();
+  const tags = [];
+  let brief = '';
+
+  if (lastRow > 1) {
+    const vals = sheet.getRange(2, 1, lastRow - 1, PREFS_HEADERS.length).getValues();
+    for (let i = 0; i < vals.length; i++) {
+      const r = vals[i];
+      const key = String(r[0] || '').trim();
+      const type = String(r[1] || 'tag').trim().toLowerCase();
+      if (!key) continue;
+      if (type === 'brief' || key.toLowerCase() === 'editorial_brief') {
+        brief = String(r[8] || '').trim();
+      } else {
+        tags.push({
+          key: key,
+          type: type || 'tag',
+          weight: Number(r[2]) || 0,
+          likes: Number(r[3]) || 0,
+          dislikes: Number(r[4]) || 0,
+          saves: Number(r[5]) || 0,
+          locked: r[6] === true || String(r[6] || '').trim().toUpperCase() === 'TRUE',
+          updated_at: String(r[7] || '').trim(),
+          notes: String(r[8] || '').trim()
+        });
+      }
+    }
+  }
+
+  tags.sort(function (a, b) {
+    if (b.weight !== a.weight) return b.weight - a.weight;
+    return a.key.localeCompare(b.key);
+  });
+
+  return { tags: tags, brief: brief };
+}
+
+function applyTagWeightDelta_(tagsList, deltaWeight, likeDelta, dislikeDelta, saveDelta, reasonNote) {
+  const cleaned = (tagsList || []).filter(function (t) {
+    return t && t.toLowerCase() !== 'explore';
+  });
+  if (cleaned.length === 0) return;
+
+  const sheet = getPreferencesSheet_();
+  const lastRow = sheet.getLastRow();
+  const values = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, PREFS_HEADERS.length).getValues() : [];
+  const rowIndexByKey = {};
+  for (let i = 0; i < values.length; i++) {
+    const k = String(values[i][0] || '').trim().toLowerCase();
+    const tp = String(values[i][1] || 'tag').trim().toLowerCase();
+    if (k && tp !== 'brief') rowIndexByKey[k] = i;
+  }
+
+  const nowIso = new Date().toISOString();
+  const newRows = [];
+  let modifiedExisting = false;
+
+  for (let j = 0; j < cleaned.length; j++) {
+    const tag = cleaned[j];
+    const lk = tag.toLowerCase();
+    if (rowIndexByKey[lk] !== undefined) {
+      const row = values[rowIndexByKey[lk]];
+      const isLocked = row[6] === true || String(row[6] || '').trim().toUpperCase() === 'TRUE';
+      row[3] = Math.max(0, (Number(row[3]) || 0) + (likeDelta || 0));
+      row[4] = Math.max(0, (Number(row[4]) || 0) + (dislikeDelta || 0));
+      row[5] = Math.max(0, (Number(row[5]) || 0) + (saveDelta || 0));
+      if (!isLocked) {
+        const nextW = (Number(row[2]) || 0) + (deltaWeight || 0);
+        row[2] = Math.max(-10, Math.min(10, nextW));
+      }
+      row[7] = nowIso;
+      if (reasonNote) {
+        const existingNote = String(row[8] || '').trim();
+        if (existingNote.indexOf(reasonNote) === -1) {
+          row[8] = existingNote ? (existingNote + ' · ' + reasonNote).slice(0, 240) : reasonNote;
+        }
+      }
+      modifiedExisting = true;
+    } else {
+      const initW = Math.max(-10, Math.min(10, deltaWeight || 0));
+      newRows.push([
+        tag,
+        'tag',
+        initW,
+        Math.max(0, likeDelta || 0),
+        Math.max(0, dislikeDelta || 0),
+        Math.max(0, saveDelta || 0),
+        false,
+        nowIso,
+        reasonNote || ''
+      ]);
+      rowIndexByKey[lk] = -1;
+    }
+  }
+
+  if (modifiedExisting && values.length > 0) {
+    sheet.getRange(2, 1, values.length, PREFS_HEADERS.length).setValues(values);
+  }
+  if (newRows.length > 0) {
+    sheet.getRange(sheet.getLastRow() + 1, 1, newRows.length, PREFS_HEADERS.length).setValues(newRows);
+  }
+}
+
+function upsertPreference_(key, weight, locked, notes) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const cleanKey = String(key || '').trim();
+    if (!cleanKey) return { ok: false, error: 'Missing preference key.' };
+    const sheet = getPreferencesSheet_();
+    const lastRow = sheet.getLastRow();
+    const values = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, PREFS_HEADERS.length).getValues() : [];
+    const nowIso = new Date().toISOString();
+    const target = cleanKey.toLowerCase();
+    const clampedWeight = Math.max(-10, Math.min(10, Number(weight) || 0));
+    let found = false;
+
+    for (let i = 0; i < values.length; i++) {
+      const k = String(values[i][0] || '').trim().toLowerCase();
+      const tp = String(values[i][1] || 'tag').trim().toLowerCase();
+      if (k === target && tp !== 'brief') {
+        values[i][2] = clampedWeight;
+        if (locked !== undefined) values[i][6] = Boolean(locked);
+        values[i][7] = nowIso;
+        if (notes !== undefined) values[i][8] = String(notes || '').trim();
+        found = true;
+        break;
+      }
+    }
+
+    if (found) {
+      sheet.getRange(2, 1, values.length, PREFS_HEADERS.length).setValues(values);
+    } else {
+      sheet.appendRow([
+        cleanKey,
+        'tag',
+        clampedWeight,
+        0,
+        0,
+        0,
+        locked === undefined ? true : Boolean(locked),
+        nowIso,
+        String(notes || 'Added manually').trim()
+      ]);
+    }
+
+    return { ok: true, preferences: readPreferences_(), updatedAt: nowIso };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function deletePreference_(key) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const cleanKey = String(key || '').trim().toLowerCase();
+    if (!cleanKey) return { ok: false, error: 'Missing preference key.' };
+    const sheet = getPreferencesSheet_();
+    const lastRow = sheet.getLastRow();
+    if (lastRow > 1) {
+      const values = sheet.getRange(2, 1, lastRow - 1, PREFS_HEADERS.length).getValues();
+      const kept = values.filter(function (r) {
+        const k = String(r[0] || '').trim().toLowerCase();
+        const tp = String(r[1] || 'tag').trim().toLowerCase();
+        return !(k === cleanKey && tp !== 'brief');
+      });
+      if (kept.length !== values.length) {
+        sheet.getRange(2, 1, lastRow - 1, PREFS_HEADERS.length).clearContent();
+        if (kept.length > 0) {
+          sheet.getRange(2, 1, kept.length, PREFS_HEADERS.length).setValues(kept);
+        }
+      }
+    }
+    return { ok: true, preferences: readPreferences_() };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function updateEditorialBrief_(briefText) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = getPreferencesSheet_();
+    const lastRow = sheet.getLastRow();
+    const values = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, PREFS_HEADERS.length).getValues() : [];
+    const nowIso = new Date().toISOString();
+    const cleanBrief = String(briefText || '').trim();
+    let found = false;
+
+    for (let i = 0; i < values.length; i++) {
+      const k = String(values[i][0] || '').trim().toLowerCase();
+      const tp = String(values[i][1] || '').trim().toLowerCase();
+      if (tp === 'brief' || k === 'editorial_brief') {
+        values[i][7] = nowIso;
+        values[i][8] = cleanBrief;
+        found = true;
+        break;
+      }
+    }
+
+    if (found) {
+      sheet.getRange(2, 1, values.length, PREFS_HEADERS.length).setValues(values);
+    } else {
+      sheet.appendRow(['editorial_brief', 'brief', 0, 0, 0, 0, false, nowIso, cleanBrief]);
+    }
+    return { ok: true, preferences: readPreferences_(), updatedAt: nowIso };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function deleteArticlesOlderThan_(cutoffDateStr) {
@@ -323,7 +578,7 @@ function readMasterCsvRows_(fileArg) {
 function normalizeStatus_(val) {
   const s = String(val || '').trim().toLowerCase();
   if (s === 'saved') return 'Saved';
-  if (s === 'discarded') return 'Discarded';
+  if (s === 'read' || s === 'discarded') return 'Read';
   return 'Pending';
 }
 
@@ -387,6 +642,7 @@ function syncCsvToSheet() {
           rec.status || 'Pending',
           nowIso,
           '',
+          '',
           ''
         ]);
       }
@@ -421,7 +677,7 @@ function getAllArticlesPayload_(syncMeta) {
   const categoriesSeen = {};
   const datesSet = [];
   const datesSeen = {};
-  const counts = { pending: 0, saved: 0, discarded: 0, narratives: 0, liked: 0, disliked: 0, total: 0 };
+  const counts = { pending: 0, saved: 0, read: 0, narratives: 0, liked: 0, disliked: 0, total: 0 };
 
   if (lastRow > 1) {
     const values = sheet.getRange(2, 1, lastRow - 1, HEADERS.length).getValues();
@@ -454,7 +710,7 @@ function getAllArticlesPayload_(syncMeta) {
       counts.total++;
       if (isNarrative) counts.narratives++;
       if (status === 'Saved') counts.saved++;
-      else if (status === 'Discarded') counts.discarded++;
+      else if (status === 'Read') counts.read++;
       else counts.pending++;
       if (feedback === 'Like') counts.liked++;
       else if (feedback === 'Dislike') counts.disliked++;
@@ -472,7 +728,8 @@ function getAllArticlesPayload_(syncMeta) {
         status: status,
         updated_at: String(r[9] || '').trim(),
         feedback: feedback,
-        feedback_reason: feedbackReason
+        feedback_reason: feedbackReason,
+        tags: String(r[12] || '').trim()
       });
     }
   }
@@ -486,6 +743,7 @@ function getAllArticlesPayload_(syncMeta) {
     categories: categoriesSet,
     dates: datesSet,
     counts: counts,
+    preferences: readPreferences_(),
     sync: syncMeta || null
   };
 }
@@ -511,18 +769,35 @@ function updateArticleStatuses_(updates) {
       }
     }
 
-    const idRange = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    const allValues = sheet.getRange(2, 1, lastRow - 1, HEADERS.length).getValues();
     const statusRange = sheet.getRange(2, 9, lastRow - 1, 2);
     const statusValues = statusRange.getValues();
     const nowIso = new Date().toISOString();
     let updatedCount = 0;
+    let prefsTouched = false;
 
-    for (let i = 0; i < idRange.length; i++) {
-      const id = String(idRange[i][0] || '').trim();
+    for (let i = 0; i < allValues.length; i++) {
+      const id = String(allValues[i][0] || '').trim();
       if (updateMap[id]) {
-        statusValues[i][0] = updateMap[id];
+        const prevStatus = normalizeStatus_(statusValues[i][0]);
+        const nextStatus = updateMap[id];
+        statusValues[i][0] = nextStatus;
         statusValues[i][1] = nowIso;
         updatedCount++;
+
+        // Soft +1 boost only when saving a Recommended Reads article
+        if (isRecommendedReadCategory_(allValues[i][3])) {
+          const artTags = parseTags_(allValues[i][12]);
+          if (artTags.length > 0) {
+            if (prevStatus !== 'Saved' && nextStatus === 'Saved') {
+              applyTagWeightDelta_(artTags, 1, 0, 0, 1, '');
+              prefsTouched = true;
+            } else if (prevStatus === 'Saved' && nextStatus !== 'Saved') {
+              applyTagWeightDelta_(artTags, -1, 0, 0, -1, '');
+              prefsTouched = true;
+            }
+          }
+        }
       }
     }
 
@@ -530,7 +805,12 @@ function updateArticleStatuses_(updates) {
       statusRange.setValues(statusValues);
     }
 
-    return { ok: true, updated: updatedCount, updatedAt: nowIso };
+    return {
+      ok: true,
+      updated: updatedCount,
+      updatedAt: nowIso,
+      preferences: prefsTouched ? readPreferences_() : undefined
+    };
   } finally {
     lock.releaseLock();
   }
@@ -559,20 +839,43 @@ function updateArticleFeedback_(updates) {
       }
     }
 
-    const idRange = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    const allValues = sheet.getRange(2, 1, lastRow - 1, HEADERS.length).getValues();
     // Columns 10..12 = updated_at, feedback, feedback_reason
     const metaRange = sheet.getRange(2, 10, lastRow - 1, 3);
     const metaValues = metaRange.getValues();
     const nowIso = new Date().toISOString();
     let updatedCount = 0;
+    let prefsTouched = false;
 
-    for (let i = 0; i < idRange.length; i++) {
-      const id = String(idRange[i][0] || '').trim();
+    for (let i = 0; i < allValues.length; i++) {
+      const id = String(allValues[i][0] || '').trim();
       if (updateMap[id]) {
+        const prevFb = normalizeFeedback_(metaValues[i][1]);
+        const nextFb = updateMap[id].feedback;
+        const nextReason = updateMap[id].reason;
+
         metaValues[i][0] = nowIso;
-        metaValues[i][1] = updateMap[id].feedback;
-        metaValues[i][2] = updateMap[id].reason;
+        metaValues[i][1] = nextFb;
+        metaValues[i][2] = nextReason;
         updatedCount++;
+
+        // Strictly govern Recommended Reads preferences; keep BLW/VVIP/Railways/Tenders untouched
+        if (isRecommendedReadCategory_(allValues[i][3])) {
+          const artTags = parseTags_(allValues[i][12]);
+          if (artTags.length > 0 && prevFb !== nextFb) {
+            let deltaW = 0, dLike = 0, dDislike = 0;
+            if (prevFb === 'Like') { deltaW -= 3; dLike -= 1; }
+            else if (prevFb === 'Dislike') { deltaW += 3; dDislike -= 1; }
+            if (nextFb === 'Like') { deltaW += 3; dLike += 1; }
+            else if (nextFb === 'Dislike') { deltaW -= 3; dDislike += 1; }
+            const note = nextFb === 'Dislike' && nextReason ? ('Disliked: ' + nextReason) : '';
+            applyTagWeightDelta_(artTags, deltaW, dLike, dDislike, 0, note);
+            prefsTouched = true;
+          } else if (artTags.length > 0 && nextFb === 'Dislike' && nextReason) {
+            applyTagWeightDelta_(artTags, 0, 0, 0, 0, 'Disliked: ' + nextReason);
+            prefsTouched = true;
+          }
+        }
       }
     }
 
@@ -580,7 +883,12 @@ function updateArticleFeedback_(updates) {
       metaRange.setValues(metaValues);
     }
 
-    return { ok: true, updated: updatedCount, updatedAt: nowIso };
+    return {
+      ok: true,
+      updated: updatedCount,
+      updatedAt: nowIso,
+      preferences: prefsTouched ? readPreferences_() : undefined
+    };
   } finally {
     lock.releaseLock();
   }
@@ -680,6 +988,18 @@ function doPost(e) {
         return jsonResponse_({ ok: false, error: 'Invalid cutoffDate or daysAgo.' });
       }
       return jsonResponse_(deleteArticlesOlderThan_(cutoffDate));
+    }
+
+    if (action === 'updatePreference') {
+      return jsonResponse_(upsertPreference_(body.topic || body.prefKey, body.weight, body.locked, body.notes));
+    }
+
+    if (action === 'deletePreference') {
+      return jsonResponse_(deletePreference_(body.topic || body.prefKey));
+    }
+
+    if (action === 'updateBrief') {
+      return jsonResponse_(updateEditorialBrief_(body.brief));
     }
 
     return jsonResponse_({ ok: false, error: 'Unknown action: ' + action });
