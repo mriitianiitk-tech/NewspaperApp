@@ -38,7 +38,7 @@
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
     .swipe-card {
-      touch-action: none;
+      touch-action: pan-y;
       user-select: none;
       will-change: transform, opacity;
       transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
@@ -46,6 +46,23 @@
     .swipe-card.dragging {
       transition: none;
       cursor: grabbing;
+    }
+    .swipe-card-scroll {
+      touch-action: pan-y;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(113, 113, 122, 0.4) transparent;
+    }
+    .swipe-card-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .swipe-card-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .swipe-card-scroll::-webkit-scrollbar-thumb {
+      background: rgba(113, 113, 122, 0.4);
+      border-radius: 9999px;
     }
     .stamp {
       opacity: 0;
@@ -194,7 +211,7 @@
         </div>
         <div class="flex items-baseline gap-1.5 min-w-0">
           <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">Newspaper</h1>
-          <span id="appVersionBadge" title="App version (Major.Minor — bump alongside sw.js CACHE_NAME)" class="text-[10px] font-medium text-zinc-400 dark:text-zinc-500 tracking-tight shrink-0 select-none">v1.5</span>
+          <span id="appVersionBadge" title="App version (Major.Minor — bump alongside sw.js CACHE_NAME)" class="text-[10px] font-medium text-zinc-400 dark:text-zinc-500 tracking-tight shrink-0 select-none">v1.6</span>
         </div>
       </div>
 
@@ -2674,14 +2691,14 @@
         : '';
 
       html += `
-        <article id="activeCard" data-id="${escapeHtml(top.article_id)}" class="swipe-card relative z-10 w-full bg-white dark:bg-zinc-900 rounded-3xl border ${topIsNar ? 'border-violet-300 dark:border-violet-800 ring-1 ring-violet-200/70 dark:ring-violet-900/50' : 'border-zinc-200/90 dark:border-zinc-800'} shadow-xl p-5 sm:p-6 flex flex-col justify-between min-h-[420px] sm:min-h-[455px] cursor-grab">
+        <article id="activeCard" data-id="${escapeHtml(top.article_id)}" class="swipe-card relative z-10 w-full bg-white dark:bg-zinc-900 rounded-3xl border ${topIsNar ? 'border-violet-300 dark:border-violet-800 ring-1 ring-violet-200/70 dark:ring-violet-900/50' : 'border-zinc-200/90 dark:border-zinc-800'} shadow-xl p-5 sm:p-6 flex flex-col gap-3 min-h-[360px] sm:min-h-[430px] max-h-[calc(100dvh-250px)] sm:max-h-[calc(100dvh-265px)] cursor-grab">
           <!-- Directional Overlay Stamps -->
           <div id="stampSave" class="stamp absolute top-6 left-5 z-20 px-3.5 py-1 rounded-xl border-4 border-emerald-500 text-emerald-600 dark:text-emerald-400 font-black text-xl tracking-widest -rotate-12 bg-white/90 dark:bg-zinc-900/90">SAVE</div>
           <div id="stampDiscard" class="stamp absolute top-6 right-5 z-20 px-3.5 py-1 rounded-xl border-4 border-sky-500 text-sky-600 dark:text-sky-400 font-black text-xl tracking-widest rotate-12 bg-white/90 dark:bg-zinc-900/90">READ</div>
           <div id="stampSimilar" class="stamp absolute top-6 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1 rounded-xl border-2 border-indigo-500 text-indigo-600 dark:text-indigo-300 font-bold text-xs tracking-wide bg-indigo-50/95 dark:bg-indigo-950/95">SIMILAR ARTICLES ↓</div>
 
-          <div class="space-y-3.5">
-            <!-- Top Metadata Row -->
+          <!-- Pinned Top Metadata -->
+          <div class="shrink-0 space-y-2.5">
             <div class="flex items-start justify-between gap-2">
               <div class="flex flex-wrap items-center gap-1.5">
                 ${topNarPill}
@@ -2696,7 +2713,10 @@
               <span class="inline-flex items-center gap-1"><i data-lucide="book-open" class="w-3.5 h-3.5"></i> ${escapeHtml(top.newspaper)}</span>
               <span class="inline-flex items-center gap-1"><i data-lucide="calendar" class="w-3.5 h-3.5"></i> ${escapeHtml(top.date)}</span>
             </div>
+          </div>
 
+          <!-- Scrollable Card Body -->
+          <div class="swipe-card-scroll flex-1 min-h-0 overflow-y-auto pr-1 -mr-1 space-y-3">
             <!-- Headline -->
             <h2 class="swipe-headline font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
               ${escapeHtml(top.headline)}
@@ -2708,7 +2728,8 @@
             </div>
           </div>
 
-          <div class="pt-5 space-y-2.5">
+          <!-- Pinned Bottom Actions -->
+          <div class="shrink-0 pt-2.5 space-y-2.5">
             ${similarBanner}
             <div class="pt-1 border-t border-zinc-100 dark:border-zinc-800/80">
               ${renderFeedbackControls(top, { compact: true })}
@@ -3089,70 +3110,112 @@
     // =========================================================================
     function attachCardSwipeHandlers(cardEl, article, hasSimilar) {
       if (!cardEl) return;
-      let startX = 0, startY = 0, dx = 0, dy = 0, dragging = false;
+      let startX = 0, startY = 0, dx = 0, dy = 0, dragging = false, pointerId = null;
+      let gestureMode = null; // null | 'horizontal' | 'down' | 'scroll'
+      let startedInScrollable = false;
+      let scrollEl = null;
       const stampSave = cardEl.querySelector('#stampSave');
       const stampDiscard = cardEl.querySelector('#stampDiscard');
       const stampSimilar = cardEl.querySelector('#stampSimilar');
 
+      const resetCard = () => {
+        cardEl.classList.remove('dragging');
+        cardEl.style.transform = '';
+        if (stampSave) stampSave.style.opacity = 0;
+        if (stampDiscard) stampDiscard.style.opacity = 0;
+        if (stampSimilar) stampSimilar.style.opacity = 0;
+      };
+
       const onPointerDown = (e) => {
         if (e.target.closest('button')) return;
         dragging = true;
+        pointerId = e.pointerId;
         startX = e.clientX;
         startY = e.clientY;
         dx = 0;
         dy = 0;
-        cardEl.classList.add('dragging');
-        if (cardEl.setPointerCapture) {
-          try { cardEl.setPointerCapture(e.pointerId); } catch (err) {}
-        }
+        gestureMode = null;
+        scrollEl = e.target.closest('.swipe-card-scroll');
+        startedInScrollable = Boolean(scrollEl && (scrollEl.scrollHeight > scrollEl.clientHeight + 2));
       };
 
       const onPointerMove = (e) => {
-        if (!dragging) return;
+        if (!dragging || e.pointerId !== pointerId) return;
         dx = e.clientX - startX;
         dy = e.clientY - startY;
 
-        const isDownGesture = hasSimilar && dy > 25 && Math.abs(dy) > Math.abs(dx) * 1.2;
+        if (!gestureMode) {
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+          const isHoriz = Math.abs(dx) > Math.abs(dy) * 1.2;
+          const isDown = dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.2;
 
-        if (isDownGesture) {
-          const clampedY = Math.min(dy, 110);
+          if (startedInScrollable && !isHoriz) {
+            gestureMode = 'scroll';
+            return;
+          }
+          if (hasSimilar && isDown) {
+            gestureMode = 'down';
+          } else if (isHoriz) {
+            gestureMode = 'horizontal';
+          } else {
+            return;
+          }
+          cardEl.classList.add('dragging');
+          if (cardEl.setPointerCapture) {
+            try { cardEl.setPointerCapture(pointerId); } catch (err) {}
+          }
+        }
+
+        if (gestureMode === 'scroll') return;
+
+        if (gestureMode === 'down') {
+          const clampedY = Math.max(0, Math.min(dy, 110));
           cardEl.style.transform = `translate3d(0, ${clampedY}px, 0)`;
-          stampSimilar.style.opacity = Math.min(clampedY / 75, 1);
-          stampSave.style.opacity = 0;
-          stampDiscard.style.opacity = 0;
-        } else {
+          if (stampSimilar) stampSimilar.style.opacity = Math.min(clampedY / 75, 1);
+          if (stampSave) stampSave.style.opacity = 0;
+          if (stampDiscard) stampDiscard.style.opacity = 0;
+        } else if (gestureMode === 'horizontal') {
           const rot = dx * 0.055;
           cardEl.style.transform = `translate3d(${dx}px, ${dy * 0.15}px, 0) rotate(${rot}deg)`;
-          stampSave.style.opacity = dx > 20 ? Math.min((dx - 20) / 80, 1) : 0;
-          stampDiscard.style.opacity = dx < -20 ? Math.min((-dx - 20) / 80, 1) : 0;
-          stampSimilar.style.opacity = 0;
+          if (stampSave) stampSave.style.opacity = dx > 20 ? Math.min((dx - 20) / 80, 1) : 0;
+          if (stampDiscard) stampDiscard.style.opacity = dx < -20 ? Math.min((-dx - 20) / 80, 1) : 0;
+          if (stampSimilar) stampSimilar.style.opacity = 0;
         }
       };
 
-      const onPointerUp = () => {
+      const onPointerUp = (e) => {
         if (!dragging) return;
+        if (e && e.pointerId !== undefined && e.pointerId !== pointerId) return;
+        const mode = gestureMode;
         dragging = false;
-        cardEl.classList.remove('dragging');
+        gestureMode = null;
+        pointerId = null;
 
-        if (hasSimilar && dy > 75 && Math.abs(dy) > Math.abs(dx) * 1.2) {
-          cardEl.style.transform = '';
-          stampSimilar.style.opacity = 0;
+        if (mode === 'scroll') {
+          resetCard();
+          return;
+        }
+
+        if (mode === 'down' && hasSimilar && dy > 75 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+          resetCard();
           openSimilarDrawer(article.article_id);
           return;
         }
 
-        if (dx > 95) {
+        if (mode === 'horizontal' && dx > 95) {
+          cardEl.classList.remove('dragging');
           animateAndSwipe('Saved');
-        } else if (dx < -95) {
+          return;
+        }
+        if (mode === 'horizontal' && dx < -95) {
+          cardEl.classList.remove('dragging');
           animateAndSwipe('Read');
-        } else {
-          cardEl.style.transform = '';
-          stampSave.style.opacity = 0;
-          stampDiscard.style.opacity = 0;
-          stampSimilar.style.opacity = 0;
-          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {
-            openFullTextModal(article.article_id);
-          }
+          return;
+        }
+
+        resetCard();
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {
+          openFullTextModal(article.article_id);
         }
       };
 
