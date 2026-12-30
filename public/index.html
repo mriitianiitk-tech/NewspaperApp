@@ -75,6 +75,22 @@
       font-size: var(--feed-size);
       line-height: 1.6;
     }
+    .swipe-headline {
+      font-family: var(--reader-font);
+      font-size: calc(var(--feed-size) + 5px);
+      line-height: 1.3;
+      letter-spacing: var(--reader-ls);
+    }
+    .swipe-summary {
+      font-family: var(--reader-font);
+      font-size: var(--feed-size);
+      line-height: var(--reader-lh);
+      letter-spacing: var(--reader-ls);
+      text-align: var(--reader-align);
+    }
+    .swipe-summary li + li {
+      margin-top: calc(var(--reader-para-gap) * 0.45);
+    }
     .feed-full-text {
       font-family: var(--reader-font);
       font-size: var(--feed-size);
@@ -191,9 +207,39 @@
           <i data-lucide="search" class="w-4 h-4"></i>
           <span id="filterActiveDot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-500"></span>
         </button>
-        <button id="btnSync" type="button" title="Sync CSV from Google Drive" class="p-2 rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition">
-          <i data-lucide="refresh-cw" class="w-4 h-4" id="syncIcon"></i>
-        </button>
+        <div class="relative">
+          <button id="btnSync" type="button" title="Sync options (Up / Down)" aria-haspopup="menu" aria-expanded="false" class="relative p-2 rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition">
+            <i data-lucide="refresh-cw" class="w-4 h-4" id="syncIcon"></i>
+            <span id="syncPendingBadge" class="hidden absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-zinc-950 text-[9px] font-bold leading-4 text-center ring-2 ring-[#F6F4EF] dark:ring-[#0E1116]">0</span>
+          </button>
+          <div id="syncMenu" role="menu" class="hidden absolute right-0 mt-1.5 w-64 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 shadow-xl p-2 z-50 space-y-1.5">
+            <div class="px-2.5 py-1.5 border-b border-zinc-100 dark:border-zinc-800">
+              <div class="text-[11px] font-bold text-zinc-800 dark:text-zinc-200 flex items-center justify-between">
+                <span>Sync with Sheet</span>
+                <span id="syncMenuPendingLabel" class="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">Up to date</span>
+              </div>
+              <div id="syncMenuLastAt" class="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">Not synced yet</div>
+            </div>
+            <button id="btnSyncUp" type="button" role="menuitem" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-amber-50 dark:hover:bg-amber-950/30 transition">
+              <span class="w-7 h-7 rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              </span>
+              <span class="min-w-0">
+                <span class="block text-xs font-bold text-zinc-800 dark:text-zinc-100">Sync Up (Push)</span>
+                <span class="block text-[10px] text-zinc-500 dark:text-zinc-400">Upload local changes → Sheet</span>
+              </span>
+            </button>
+            <button id="btnSyncDown" type="button" role="menuitem" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-indigo-50 dark:hover:bg-indigo-950/30 transition">
+              <span class="w-7 h-7 rounded-lg bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              </span>
+              <span class="min-w-0">
+                <span class="block text-xs font-bold text-zinc-800 dark:text-zinc-100">Sync Down (Pull)</span>
+                <span class="block text-[10px] text-zinc-500 dark:text-zinc-400">Fetch latest Sheet → App</span>
+              </span>
+            </button>
+          </div>
+        </div>
         <button id="btnFullscreen" type="button" title="Toggle Full Screen (F)" class="p-2 rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition">
           <span id="fullscreenIconWrap"><i data-lucide="maximize-2" class="w-4 h-4"></i></span>
         </button>
@@ -516,7 +562,7 @@
 
             <div class="space-y-1">
               <div class="flex items-center justify-between text-[11px]">
-                <label for="feedFontSizeSlider" class="font-semibold text-zinc-600 dark:text-zinc-400">Feed Font Size</label>
+                <label for="feedFontSizeSlider" class="font-semibold text-zinc-600 dark:text-zinc-400">Feed &amp; Swipe Font Size</label>
                 <span id="feedFontSizeVal" class="font-mono text-zinc-700 dark:text-zinc-300">15px</span>
               </div>
               <input id="feedFontSizeSlider" type="range" min="12" max="24" step="1" value="15" class="w-full accent-amber-500 cursor-pointer" />
@@ -610,11 +656,24 @@
           </button>
         </div>
 
-        <div class="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs space-y-1.5 text-zinc-600 dark:text-zinc-400">
-          <div class="font-bold text-zinc-800 dark:text-zinc-200">How Sync &amp; Living Narratives Work</div>
+        <div class="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs space-y-2 text-zinc-600 dark:text-zinc-400">
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-bold text-zinc-800 dark:text-zinc-200">How Sync &amp; Living Narratives Work</div>
+            <span id="settingsPendingLabel" class="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">Up to date</span>
+          </div>
           <p>1. Daily newspapers and official documents/correspondence are saved directly into <strong>Newspaper App DB</strong> (tab <code>Articles</code>).</p>
           <p>2. If a new item matches a past record (even if Read or Saved), it updates that card in place into an English <strong>Living Narrative</strong> and resurfaces it to Inbox.</p>
-          <p>3. Every Left/Right swipe updates the backing Google Sheet immediately across phone and desktop.</p>
+          <p>3. Use <strong>Sync Up</strong> to push pending local changes to Google Sheet, or <strong>Sync Down</strong> to pull the latest Sheet data into the app.</p>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btnSettingsSyncUp" type="button" class="py-2 px-3 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-300/60 dark:border-amber-700/60 hover:bg-amber-500/25 transition flex items-center justify-center gap-1.5">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>Sync Up (Push)</span>
+            </button>
+            <button id="btnSettingsSyncDown" type="button" class="py-2 px-3 rounded-xl text-xs font-semibold bg-indigo-500/15 text-indigo-800 dark:text-indigo-300 border border-indigo-300/60 dark:border-indigo-700/60 hover:bg-indigo-500/25 transition flex items-center justify-center gap-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>Sync Down (Pull)</span>
+            </button>
+          </div>
         </div>
 
         <div class="p-3.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/25 border border-rose-200/80 dark:border-rose-900/60 space-y-2.5">
@@ -797,7 +856,9 @@
       TIMELINE_SORT: 'newspaper_app_timeline_sort_v1',
       FEED_FONT_SIZE: 'newspaper_app_feed_font_size_v1',
       FEED_BODY_MODE: 'newspaper_app_feed_body_mode_v1',
-      INBOX_SORT: 'newspaper_app_inbox_sort_v1'
+      INBOX_SORT: 'newspaper_app_inbox_sort_v1',
+      PENDING_SYNC: 'newspaper_app_pending_sync_v1',
+      LAST_SYNC_AT: 'newspaper_app_last_sync_at_v1'
     };
 
     const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbyXTiVoIZ1k29zihmtRA4p6DCm3g8KmtmMxyPY_cJVdY-1hQ89ftv0RQ4Wd3LJjJAQhDA/exec';
@@ -835,7 +896,14 @@
       readerAlign: 'left',
       darkLightness: 7,
       toastTimer: null,
-      isSyncing: false
+      isSyncing: false,
+      lastSyncedAt: '',
+      pendingSync: {
+        statuses: {},
+        feedbacks: {},
+        preferences: {},
+        brief: null
+      }
     };
 
     function safeGetStorage(key, fallback) {
@@ -1287,15 +1355,376 @@
     }
 
     // =========================================================================
-    // BACKEND API (GOOGLE APPS SCRIPT)
+    // BACKEND API (GOOGLE APPS SCRIPT) & UP / DOWN SYNC
     // =========================================================================
-    async function fetchFromBackend(forceSync) {
+    function createEmptyPendingSync() {
+      return { statuses: {}, feedbacks: {}, preferences: {}, brief: null };
+    }
+
+    function loadPendingSync() {
+      try {
+        const raw = safeGetStorage(STORAGE_KEYS.PENDING_SYNC, '');
+        if (!raw) {
+          state.pendingSync = createEmptyPendingSync();
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        state.pendingSync = {
+          statuses: parsed && typeof parsed.statuses === 'object' && parsed.statuses ? parsed.statuses : {},
+          feedbacks: parsed && typeof parsed.feedbacks === 'object' && parsed.feedbacks ? parsed.feedbacks : {},
+          preferences: parsed && typeof parsed.preferences === 'object' && parsed.preferences ? parsed.preferences : {},
+          brief: parsed && parsed.brief && typeof parsed.brief === 'object' ? parsed.brief : null
+        };
+      } catch (e) {
+        state.pendingSync = createEmptyPendingSync();
+      }
+      state.lastSyncedAt = safeGetStorage(STORAGE_KEYS.LAST_SYNC_AT, '');
+    }
+
+    function savePendingSync() {
+      safeSetStorage(STORAGE_KEYS.PENDING_SYNC, JSON.stringify(state.pendingSync));
+      updateSyncPendingUI();
+    }
+
+    function markLastSyncedNow() {
+      state.lastSyncedAt = new Date().toISOString();
+      safeSetStorage(STORAGE_KEYS.LAST_SYNC_AT, state.lastSyncedAt);
+      updateSyncPendingUI();
+    }
+
+    function getPendingSyncCount() {
+      const p = state.pendingSync || createEmptyPendingSync();
+      return (
+        Object.keys(p.statuses || {}).length +
+        Object.keys(p.feedbacks || {}).length +
+        Object.keys(p.preferences || {}).length +
+        (p.brief ? 1 : 0)
+      );
+    }
+
+    function clearPendingSyncAll() {
+      state.pendingSync = createEmptyPendingSync();
+      savePendingSync();
+    }
+
+    function formatSyncTimeLabel(isoStr) {
+      if (!isoStr) return 'Not synced yet';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return 'Not synced yet';
+      return 'Last synced: ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function updateSyncPendingUI() {
+      const count = getPendingSyncCount();
+      const badge = document.getElementById('syncPendingBadge');
+      if (badge) {
+        badge.textContent = count > 99 ? '99+' : String(count);
+        badge.classList.toggle('hidden', count === 0);
+      }
+
+      const labelText = count === 0 ? 'Up to date' : `${count} pending upload`;
+      const clsAdd = count === 0
+        ? ['text-emerald-600', 'dark:text-emerald-400']
+        : ['text-amber-600', 'dark:text-amber-400'];
+      const clsRemove = count === 0
+        ? ['text-amber-600', 'dark:text-amber-400']
+        : ['text-emerald-600', 'dark:text-emerald-400'];
+
+      ['syncMenuPendingLabel', 'settingsPendingLabel'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = labelText;
+        el.classList.remove(...clsRemove);
+        el.classList.add(...clsAdd);
+      });
+
+      const lastEl = document.getElementById('syncMenuLastAt');
+      if (lastEl) lastEl.textContent = formatSyncTimeLabel(state.lastSyncedAt);
+    }
+
+    function closeSyncMenu() {
+      const menu = document.getElementById('syncMenu');
+      const btn = document.getElementById('btnSync');
+      if (menu) menu.classList.add('hidden');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+
+    function queueStatusUpdates(updates, tsIso) {
+      if (!state.apiUrl) return;
+      const nowIso = tsIso || new Date().toISOString();
+      updates.forEach(u => {
+        if (!u || !u.article_id) return;
+        state.pendingSync.statuses[u.article_id] = {
+          article_id: u.article_id,
+          status: u.status,
+          updated_at: nowIso
+        };
+      });
+      savePendingSync();
+    }
+
+    function dequeueStatusUpdates(updates, tsIso) {
+      let changed = false;
+      updates.forEach(u => {
+        if (!u || !u.article_id) return;
+        const entry = state.pendingSync.statuses[u.article_id];
+        if (entry && (!tsIso || entry.updated_at === tsIso)) {
+          delete state.pendingSync.statuses[u.article_id];
+          changed = true;
+        }
+      });
+      if (changed) savePendingSync();
+    }
+
+    function queueFeedbackUpdate(articleId, feedback, feedbackReason, tsIso) {
+      if (!state.apiUrl || !articleId) return;
+      const nowIso = tsIso || new Date().toISOString();
+      state.pendingSync.feedbacks[articleId] = {
+        article_id: articleId,
+        feedback: feedback || '',
+        feedback_reason: feedbackReason || '',
+        updated_at: nowIso
+      };
+      savePendingSync();
+    }
+
+    function dequeueFeedbackUpdate(articleId, tsIso) {
+      const entry = state.pendingSync.feedbacks[articleId];
+      if (entry && (!tsIso || entry.updated_at === tsIso)) {
+        delete state.pendingSync.feedbacks[articleId];
+        savePendingSync();
+      }
+    }
+
+    function queuePreferenceUpdate(topic, weight, locked, notes, tsIso) {
+      if (!state.apiUrl || !topic) return;
+      const lk = String(topic).trim().toLowerCase();
+      state.pendingSync.preferences[lk] = {
+        topic: String(topic).trim(),
+        weight,
+        locked,
+        notes,
+        updated_at: tsIso || new Date().toISOString()
+      };
+      savePendingSync();
+    }
+
+    function dequeuePreferenceUpdate(topic, tsIso) {
+      const lk = String(topic || '').trim().toLowerCase();
+      const entry = state.pendingSync.preferences[lk];
+      if (entry && (!tsIso || entry.updated_at === tsIso)) {
+        delete state.pendingSync.preferences[lk];
+        savePendingSync();
+      }
+    }
+
+    function queueBriefUpdate(brief, tsIso) {
+      if (!state.apiUrl) return;
+      state.pendingSync.brief = {
+        value: String(brief || ''),
+        updated_at: tsIso || new Date().toISOString()
+      };
+      savePendingSync();
+    }
+
+    function dequeueBriefUpdate(tsIso) {
+      if (state.pendingSync.brief && (!tsIso || state.pendingSync.brief.updated_at === tsIso)) {
+        state.pendingSync.brief = null;
+        savePendingSync();
+      }
+    }
+
+    function applyPendingSyncOverlay() {
+      const p = state.pendingSync;
+      if (!p) return;
+      const statusMap = p.statuses || {};
+      const fbMap = p.feedbacks || {};
+      state.articles.forEach(a => {
+        const st = statusMap[a.article_id];
+        if (st && st.status) {
+          a.status = st.status;
+          if (st.updated_at) a.updated_at = st.updated_at;
+        }
+        const fb = fbMap[a.article_id];
+        if (fb) {
+          a.feedback = fb.feedback || '';
+          a.feedback_reason = fb.feedback === 'Dislike' ? (fb.feedback_reason || '') : '';
+          if (fb.updated_at) a.updated_at = fb.updated_at;
+        }
+      });
+
+      const prefEntries = Object.values(p.preferences || {});
+      if (prefEntries.length > 0) {
+        if (!state.preferences) state.preferences = { tags: [], brief: '' };
+        if (!Array.isArray(state.preferences.tags)) state.preferences.tags = [];
+        prefEntries.forEach(pe => {
+          const lk = String(pe.topic || '').trim().toLowerCase();
+          const existing = state.preferences.tags.find(t => String(t.key || '').toLowerCase() === lk);
+          if (existing) {
+            existing.weight = pe.weight;
+            existing.locked = pe.locked;
+            if (pe.notes !== undefined) existing.notes = pe.notes;
+            existing.updated_at = pe.updated_at;
+          } else {
+            state.preferences.tags.push({
+              key: pe.topic, type: 'tag', weight: pe.weight,
+              likes: 0, dislikes: 0, saves: 0, locked: pe.locked,
+              updated_at: pe.updated_at, notes: pe.notes || ''
+            });
+          }
+        });
+      }
+
+      if (p.brief) {
+        if (!state.preferences) state.preferences = { tags: [], brief: '' };
+        state.preferences.brief = p.brief.value;
+      }
+    }
+
+    async function pushSyncToBackend() {
+      closeSyncMenu();
+      if (!state.apiUrl) {
+        showToast('Configure Apps Script URL in Settings first');
+        return;
+      }
+
+      const pendingCount = getPendingSyncCount();
+      let statusItems = Object.values(state.pendingSync.statuses || {});
+      let feedbackItems = Object.values(state.pendingSync.feedbacks || {});
+      let prefItems = Object.values(state.pendingSync.preferences || {});
+      let briefItem = state.pendingSync.brief;
+      let forceFullPush = false;
+
+      if (pendingCount === 0) {
+        if (state.articles.length === 0) {
+          showToast('Nothing to sync up');
+          return;
+        }
+        const ok = window.confirm(
+          `No pending local changes queued.\n\nForce-push all ${state.articles.length} current article statuses & feedback up to Google Sheet?`
+        );
+        if (!ok) return;
+        forceFullPush = true;
+        statusItems = state.articles.map(a => ({ article_id: a.article_id, status: a.status }));
+        feedbackItems = state.articles
+          .filter(a => normalizeFeedback(a.feedback))
+          .map(a => ({
+            article_id: a.article_id,
+            feedback: normalizeFeedback(a.feedback),
+            feedback_reason: a.feedback_reason || ''
+          }));
+      }
+
+      setSyncing(true);
+      let pushedCount = 0;
+      const errors = [];
+
+      try {
+        if (statusItems.length > 0) {
+          const payload = statusItems.length === 1
+            ? { action: 'updateStatus', article_id: statusItems[0].article_id, status: statusItems[0].status, key: state.apiKey }
+            : { action: 'batchUpdateStatus', updates: statusItems.map(u => ({ article_id: u.article_id, status: u.status })), key: state.apiKey };
+          const res = await fetch(state.apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || 'Status upload failed');
+          if (!forceFullPush) {
+            statusItems.forEach(u => dequeueStatusUpdates([u], u.updated_at));
+          }
+          pushedCount += statusItems.length;
+        }
+
+        if (feedbackItems.length > 0) {
+          const payload = feedbackItems.length === 1
+            ? { action: 'updateFeedback', article_id: feedbackItems[0].article_id, feedback: feedbackItems[0].feedback, feedback_reason: feedbackItems[0].feedback_reason || '', key: state.apiKey }
+            : { action: 'batchUpdateFeedback', updates: feedbackItems.map(u => ({ article_id: u.article_id, feedback: u.feedback, feedback_reason: u.feedback_reason || '' })), key: state.apiKey };
+          const res = await fetch(state.apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || 'Feedback upload failed');
+          if (!forceFullPush) {
+            feedbackItems.forEach(u => dequeueFeedbackUpdate(u.article_id, u.updated_at));
+          }
+          pushedCount += feedbackItems.length;
+        }
+
+        for (const pe of prefItems) {
+          try {
+            const res = await fetch(state.apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({
+                action: 'updatePreference',
+                topic: pe.topic,
+                weight: pe.weight,
+                locked: pe.locked,
+                notes: pe.notes,
+                key: state.apiKey
+              })
+            });
+            const data = await res.json();
+            if (!data.ok) throw new Error(data.error || `Preference "${pe.topic}" failed`);
+            dequeuePreferenceUpdate(pe.topic, pe.updated_at);
+            pushedCount += 1;
+          } catch (e) {
+            errors.push(e.message || `Preference "${pe.topic}" failed`);
+          }
+        }
+
+        if (briefItem) {
+          const res = await fetch(state.apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'updateBrief', brief: briefItem.value, key: state.apiKey })
+          });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || 'Brief upload failed');
+          dequeueBriefUpdate(briefItem.updated_at);
+          pushedCount += 1;
+        }
+
+        state.isLive = true;
+        updateConnectionBadge();
+        markLastSyncedNow();
+
+        if (errors.length > 0) {
+          showToast(`Sync Up partial: ${pushedCount} uploaded, ${errors.length} failed`);
+        } else {
+          showToast(`Synced Up ${pushedCount} change${pushedCount === 1 ? '' : 's'} to Google Sheet`);
+        }
+      } catch (err) {
+        updateConnectionBadge('Sync Up failed — changes kept locally');
+        showToast('Sync Up failed: ' + (err.message || 'Check connection'));
+      } finally {
+        setSyncing(false);
+        updateSyncPendingUI();
+      }
+    }
+
+    async function fetchFromBackend(forceSync, opts) {
+      const options = opts || {};
+      closeSyncMenu();
+
       if (!state.apiUrl) {
         state.isLive = false;
         state.articles = DEMO_ARTICLES.map(a => ({ ...a }));
         updateConnectionBadge();
         renderAll();
         return;
+      }
+
+      if (options.confirmOverwrite && getPendingSyncCount() > 0) {
+        const count = getPendingSyncCount();
+        const proceed = window.confirm(
+          `You have ${count} unsynced local change${count === 1 ? '' : 's'} waiting to upload.\n\nSync Down will overwrite them with the Google Sheet data. Continue?`
+        );
+        if (!proceed) return;
       }
 
       setSyncing(true);
@@ -1318,13 +1747,25 @@
         }
         state.articles = Array.isArray(data.articles) ? data.articles : [];
         if (data.preferences) state.preferences = data.preferences;
+
+        if (options.confirmOverwrite) {
+          clearPendingSyncAll();
+        } else if (getPendingSyncCount() > 0) {
+          applyPendingSyncOverlay();
+        }
+
         state.isLive = true;
+        markLastSyncedNow();
         updateConnectionBadge();
         renderAll();
+
+        const pendingAfter = getPendingSyncCount();
         if (data.sync && data.sync.added > 0) {
-          showToast('Synced ' + data.sync.added + ' new article' + (data.sync.added > 1 ? 's' : '') + ' from CSV');
+          showToast('Synced Down ' + data.sync.added + ' new article' + (data.sync.added > 1 ? 's' : '') + ' from CSV');
+        } else if (pendingAfter > 0) {
+          showToast(`Loaded Sheet (${pendingAfter} local change${pendingAfter === 1 ? '' : 's'} pending Sync Up)`);
         } else if (forceSync) {
-          showToast('Synced with Google Sheet (' + state.articles.length + ' total)');
+          showToast('Synced Down from Google Sheet (' + state.articles.length + ' total)');
         }
       } catch (err) {
         state.isLive = false;
@@ -1336,6 +1777,7 @@
         }
       } finally {
         setSyncing(false);
+        updateSyncPendingUI();
       }
     }
 
@@ -1441,7 +1883,13 @@
     }
 
     async function persistFeedbackUpdate(articleId, feedback, feedbackReason) {
-      if (!state.apiUrl || !state.isLive) return;
+      if (!state.apiUrl) return;
+      const tsIso = new Date().toISOString();
+      if (!state.isLive) {
+        queueFeedbackUpdate(articleId, feedback, feedbackReason, tsIso);
+        showToast('Offline: feedback queued for Sync Up');
+        return;
+      }
       try {
         const res = await fetch(state.apiUrl, {
           method: 'POST',
@@ -1456,9 +1904,12 @@
         });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Feedback update failed');
+        dequeueFeedbackUpdate(articleId, tsIso);
         if (data.preferences) state.preferences = data.preferences;
+        markLastSyncedNow();
       } catch (err) {
-        showToast('Offline/Sync warning: feedback saved locally only');
+        queueFeedbackUpdate(articleId, feedback, feedbackReason, tsIso);
+        showToast('Sync warning: feedback queued for Sync Up');
       }
     }
 
@@ -1515,14 +1966,33 @@
         }
       }
 
-      if (typeof rerender === 'function') rerender();
+      const shouldMarkRead = Boolean(
+        nextFb &&
+        (nextFb === 'Dislike' ? article.status !== 'Read' : article.status === 'Pending')
+      );
+      const prevStatus = article.status;
+      if (shouldMarkRead) {
+        article.status = 'Read';
+        state.undoStack.push({ article_id: articleId, prevStatus: prevStatus, newStatus: 'Read' });
+        if (state.undoStack.length > 30) state.undoStack.shift();
+      }
+
+      if (shouldMarkRead) {
+        state.dislikeReasonOpenFor = null;
+        renderAll();
+      } else if (typeof rerender === 'function') {
+        rerender();
+      }
       if (state.modalArticleId === articleId) renderModalFeedbackBar(article);
       persistFeedbackUpdate(articleId, nextFb, nextReason);
+      if (shouldMarkRead) {
+        persistStatusUpdates([{ article_id: articleId, status: 'Read' }]);
+      }
 
       if (!nextFb) showToast('Feedback cleared');
-      else if (nextFb === 'Like') showToast('Marked as Liked');
-      else if (nextReason) showToast('Disliked · ' + nextReason);
-      else showToast('Marked as Disliked');
+      else if (nextFb === 'Like') showToast(shouldMarkRead ? 'Liked · Marked as read' : 'Marked as Liked', shouldMarkRead);
+      else if (nextReason) showToast(shouldMarkRead ? 'Disliked · ' + nextReason + ' · Marked as read' : 'Disliked · ' + nextReason, shouldMarkRead);
+      else showToast(shouldMarkRead ? 'Disliked · Marked as read' : 'Marked as Disliked', shouldMarkRead);
     }
 
     function renderModalFeedbackBar(article) {
@@ -1595,7 +2065,13 @@
     }
 
     async function persistStatusUpdates(updates) {
-      if (!state.apiUrl || !state.isLive) return;
+      if (!state.apiUrl || !Array.isArray(updates) || updates.length === 0) return;
+      const tsIso = new Date().toISOString();
+      if (!state.isLive) {
+        queueStatusUpdates(updates, tsIso);
+        showToast('Offline: change queued for Sync Up');
+        return;
+      }
       try {
         const payload = updates.length === 1
           ? { action: 'updateStatus', article_id: updates[0].article_id, status: updates[0].status, key: state.apiKey }
@@ -1608,8 +2084,11 @@
         });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Update failed');
+        dequeueStatusUpdates(updates, tsIso);
+        markLastSyncedNow();
       } catch (err) {
-        showToast('Offline/Sync warning: change saved locally only');
+        queueStatusUpdates(updates, tsIso);
+        showToast('Sync warning: change queued for Sync Up');
       }
     }
 
@@ -2127,7 +2606,7 @@
             </div>
           </div>
         `;
-        document.getElementById('btnEmptySync').addEventListener('click', () => fetchFromBackend(true));
+        document.getElementById('btnEmptySync').addEventListener('click', () => fetchFromBackend(true, { confirmOverwrite: true }));
         document.getElementById('btnEmptyResetFilters').addEventListener('click', () => {
           state.selectedCategory = 'ALL';
           state.onlyNarratives = false;
@@ -2216,12 +2695,12 @@
             </div>
 
             <!-- Headline -->
-            <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-snug text-zinc-900 dark:text-zinc-50">
+            <h2 class="swipe-headline font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
               ${escapeHtml(top.headline)}
             </h2>
 
             <!-- Summary -->
-            <div class="text-sm sm:text-[15px] text-zinc-600 dark:text-zinc-300 leading-relaxed">
+            <div class="swipe-summary text-zinc-600 dark:text-zinc-300">
               ${renderSummaryPoints(top.summary)}
             </div>
           </div>
@@ -2855,12 +3334,14 @@
     }
 
     function discardAllSimilar() {
-      if (!state.similarGroupId || !state.similarCurrentId) return;
+      const groupId = String(state.similarGroupId || '').trim();
+      if (!groupId || !state.similarCurrentId) return;
       const targets = state.articles.filter(
-        a => a.story_group_id === state.similarGroupId && a.status !== 'Read'
+        a => String(a.story_group_id || '').trim() === groupId && a.status === 'Pending'
       );
       if (targets.length === 0) {
-        showToast('All similar articles are already marked as read');
+        showToast('All unread similar articles are already marked as read');
+        closeSimilarDrawer();
         return;
       }
       const nowIso = new Date().toISOString();
@@ -2876,7 +3357,7 @@
 
       renderAll();
       persistStatusUpdates(updates);
-      openSimilarDrawer(state.similarCurrentId);
+      closeSimilarDrawer();
       showToast('Marked as read: ' + updates.length + ' similar article' + (updates.length > 1 ? 's' : ''), true);
     }
 
@@ -3060,8 +3541,13 @@
       renderTasteProfileModal();
       renderAll();
 
-      if (!state.apiUrl || !state.isLive) {
+      if (!state.apiUrl) {
         showToast('Saved locally (Demo mode)');
+        return;
+      }
+      if (!state.isLive) {
+        queuePreferenceUpdate(cleanKey, weight, locked, notes, nowIso);
+        showToast(`Offline: "${cleanKey}" queued for Sync Up`);
         return;
       }
       try {
@@ -3072,21 +3558,30 @@
         });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Failed to update preference');
+        dequeuePreferenceUpdate(cleanKey, nowIso);
         if (data.preferences) state.preferences = data.preferences;
+        markLastSyncedNow();
         renderTasteProfileModal();
         showToast(`Updated "${cleanKey}"`);
       } catch (err) {
-        showToast('Sync warning: preference saved locally only');
+        queuePreferenceUpdate(cleanKey, weight, locked, notes, nowIso);
+        showToast('Sync warning: preference queued for Sync Up');
       }
     }
 
     async function saveEditorialBrief() {
       const el = document.getElementById('inputEditorialBrief');
       const brief = el ? el.value.trim() : '';
+      const nowIso = new Date().toISOString();
       if (!state.preferences) state.preferences = { tags: [], brief: '' };
       state.preferences.brief = brief;
-      if (!state.apiUrl || !state.isLive) {
+      if (!state.apiUrl) {
         showToast('Editorial Brief saved locally');
+        return;
+      }
+      if (!state.isLive) {
+        queueBriefUpdate(brief, nowIso);
+        showToast('Offline: Editorial Brief queued for Sync Up');
         return;
       }
       try {
@@ -3097,10 +3592,13 @@
         });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Failed to save brief');
+        dequeueBriefUpdate(nowIso);
         if (data.preferences) state.preferences = data.preferences;
+        markLastSyncedNow();
         showToast('Editorial Brief saved to Sheet');
       } catch (err) {
-        showToast('Sync warning: brief saved locally only');
+        queueBriefUpdate(brief, nowIso);
+        showToast('Sync warning: brief queued for Sync Up');
       }
     }
 
@@ -3387,6 +3885,8 @@
     function init() {
       state.apiUrl = safeGetStorage(STORAGE_KEYS.API_URL, '') || DEFAULT_API_URL;
       state.apiKey = safeGetStorage(STORAGE_KEYS.API_KEY, '');
+      loadPendingSync();
+      updateSyncPendingUI();
       applyReaderTypography({
         font: safeGetStorage(STORAGE_KEYS.READER_FONT, READER_TYPO_DEFAULTS.font),
         size: parseInt(safeGetStorage(STORAGE_KEYS.FONT_SIZE, String(READER_TYPO_DEFAULTS.size)), 10) || READER_TYPO_DEFAULTS.size,
@@ -3540,7 +4040,29 @@
       });
 
       // Header Buttons
-      document.getElementById('btnSync').addEventListener('click', () => fetchFromBackend(true));
+      // Header Sync Menu (Up / Down) & Settings Sync Buttons
+      document.getElementById('btnSync')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const menu = document.getElementById('syncMenu');
+        const btn = document.getElementById('btnSync');
+        if (!menu || !btn) return;
+        updateSyncPendingUI();
+        const willOpen = menu.classList.contains('hidden');
+        menu.classList.toggle('hidden', !willOpen);
+        btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      });
+      document.getElementById('btnSyncUp')?.addEventListener('click', () => pushSyncToBackend());
+      document.getElementById('btnSyncDown')?.addEventListener('click', () => fetchFromBackend(true, { confirmOverwrite: true }));
+      document.getElementById('btnSettingsSyncUp')?.addEventListener('click', () => pushSyncToBackend());
+      document.getElementById('btnSettingsSyncDown')?.addEventListener('click', () => fetchFromBackend(true, { confirmOverwrite: true }));
+      document.addEventListener('click', (e) => {
+        const menu = document.getElementById('syncMenu');
+        const btn = document.getElementById('btnSync');
+        if (!menu || menu.classList.contains('hidden')) return;
+        if (!menu.contains(e.target) && (!btn || !btn.contains(e.target))) {
+          closeSyncMenu();
+        }
+      });
       document.getElementById('btnTheme').addEventListener('click', () => {
         applyTheme(!document.documentElement.classList.contains('dark'));
       });
