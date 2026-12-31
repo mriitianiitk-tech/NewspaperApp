@@ -215,7 +215,7 @@
         </div>
         <div class="flex items-baseline gap-1.5 min-w-0">
           <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">Newspaper</h1>
-          <span id="appVersionBadge" title="App version (Major.Minor — bump alongside sw.js CACHE_NAME)" class="text-[10px] font-medium text-zinc-400 dark:text-zinc-500 tracking-tight shrink-0 select-none">v1.8</span>
+          <span id="appVersionBadge" title="App version (Major.Minor — bump alongside sw.js CACHE_NAME)" class="text-[10px] font-medium text-zinc-400 dark:text-zinc-500 tracking-tight shrink-0 select-none">v1.9</span>
         </div>
       </div>
 
@@ -2668,15 +2668,17 @@
           </div>
 
           <!-- Pinned Bottom Actions -->
-          <div class="shrink-0 pt-2.5 space-y-2.5">
+          <div class="shrink-0 pt-2 space-y-2">
             ${similarBanner}
-            <div class="pt-1 border-t border-zinc-100 dark:border-zinc-800/80">
-              ${renderFeedbackControls(top, { compact: true })}
+            <div class="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                ${renderFeedbackControls(top, { compact: true })}
+              </div>
+              <button type="button" id="btnCardReadFull" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg ${topIsNar ? 'bg-violet-700 dark:bg-violet-500 text-white' : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950'} text-[11px] font-semibold hover:opacity-90 active:scale-95 transition">
+                <i data-lucide="${topIsNar ? 'book-open' : 'file-text'}" class="w-3.5 h-3.5"></i>
+                <span>${topIsNar ? 'Narrative' : 'Full Text'}</span>
+              </button>
             </div>
-            <button type="button" id="btnCardReadFull" class="w-full py-2.5 px-4 rounded-2xl ${topIsNar ? 'bg-violet-700 dark:bg-violet-500 text-white' : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950'} text-xs sm:text-sm font-semibold hover:opacity-90 active:scale-[0.99] transition flex items-center justify-center gap-2">
-              <i data-lucide="${topIsNar ? 'book-open' : 'file-text'}" class="w-4 h-4"></i>
-              <span>${topIsNar ? 'Read Chronological Narrative' : 'Read Full Text (Original Language)'}</span>
-            </button>
           </div>
         </article>
       `;
