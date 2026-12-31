@@ -1,4 +1,4 @@
-const CACHE_NAME = 'newspaper-app-v1.7';
+const CACHE_NAME = 'newspaper-app-v1.8';
 const APP_SHELL = [
   './',
   './index.html',

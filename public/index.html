@@ -13,7 +13,7 @@
   <title>Newspaper App — Daily News Swipe Reader</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;0,7..72,600;1,7..72,400&family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Sans+Devanagari:wght@400;500;600&family=Noto+Serif+Devanagari:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;0,7..72,600;0,7..72,700;1,7..72,400&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Serif+Devanagari:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script>
@@ -78,6 +78,7 @@
     :root {
       --reader-font: 'Crimson Pro', 'Noto Serif Devanagari', Georgia, serif;
       --reader-size: 18px;
+      --reader-weight: 400;
       --reader-lh: 1.75;
       --reader-para-gap: 0.95em;
       --reader-ls: 0em;
@@ -90,6 +91,7 @@
     }
     .feed-summary {
       font-size: var(--feed-size);
+      font-weight: var(--reader-weight);
       line-height: 1.6;
     }
     .swipe-headline {
@@ -101,6 +103,7 @@
     .swipe-summary {
       font-family: var(--reader-font);
       font-size: var(--feed-size);
+      font-weight: var(--reader-weight);
       line-height: var(--reader-lh);
       letter-spacing: var(--reader-ls);
       text-align: var(--reader-align);
@@ -111,6 +114,7 @@
     .feed-full-text {
       font-family: var(--reader-font);
       font-size: var(--feed-size);
+      font-weight: var(--reader-weight);
       line-height: var(--reader-lh);
       letter-spacing: var(--reader-ls);
       text-align: var(--reader-align);
@@ -127,6 +131,7 @@
       white-space: pre-wrap;
       font-family: var(--reader-font);
       font-size: var(--reader-size);
+      font-weight: var(--reader-weight);
       line-height: var(--reader-lh);
       letter-spacing: var(--reader-ls);
       text-align: var(--reader-align);
@@ -210,7 +215,7 @@
         </div>
         <div class="flex items-baseline gap-1.5 min-w-0">
           <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">Newspaper</h1>
-          <span id="appVersionBadge" title="App version (Major.Minor — bump alongside sw.js CACHE_NAME)" class="text-[10px] font-medium text-zinc-400 dark:text-zinc-500 tracking-tight shrink-0 select-none">v1.7</span>
+          <span id="appVersionBadge" title="App version (Major.Minor — bump alongside sw.js CACHE_NAME)" class="text-[10px] font-medium text-zinc-400 dark:text-zinc-500 tracking-tight shrink-0 select-none">v1.8</span>
         </div>
       </div>
 
@@ -589,6 +594,17 @@
             </div>
           </div>
 
+          <!-- Font Weight Toggle -->
+          <div class="flex items-center justify-between gap-2 pt-0.5">
+            <span class="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">Font Weight</span>
+            <div class="inline-flex rounded-lg border border-zinc-200 dark:border-zinc-700 overflow-hidden bg-white dark:bg-zinc-900">
+              <button type="button" data-reader-weight="400" class="reader-weight-opt px-2.5 py-1 text-[11px] font-normal">400</button>
+              <button type="button" data-reader-weight="500" class="reader-weight-opt px-2.5 py-1 text-[11px] font-medium border-l border-zinc-200 dark:border-zinc-700">500</button>
+              <button type="button" data-reader-weight="600" class="reader-weight-opt px-2.5 py-1 text-[11px] font-semibold border-l border-zinc-200 dark:border-zinc-700">600</button>
+              <button type="button" data-reader-weight="700" class="reader-weight-opt px-2.5 py-1 text-[11px] font-bold border-l border-zinc-200 dark:border-zinc-700">700</button>
+            </div>
+          </div>
+
           <!-- Text Alignment Toggle -->
           <div class="flex items-center justify-between gap-2 pt-0.5">
             <span class="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">Text Alignment</span>
@@ -844,6 +860,7 @@
       READER_PARA_GAP: 'newspaper_app_reader_paragap_v1',
       READER_LS: 'newspaper_app_reader_ls_v1',
       READER_ALIGN: 'newspaper_app_reader_align_v1',
+      READER_WEIGHT: 'newspaper_app_reader_weight_v1',
       INBOX_MODE: 'newspaper_app_inbox_mode_v1',
       SOURCE_TYPE: 'newspaper_app_source_type_v1',
       TIMELINE_SORT: 'newspaper_app_timeline_sort_v1',
@@ -887,6 +904,7 @@
       readerParaGap: 0.95,
       readerLetterSpacing: 0,
       readerAlign: 'left',
+      readerWeight: 400,
       darkLightness: 7,
       toastTimer: null,
       isSyncing: false,
@@ -3630,6 +3648,7 @@
     const READER_TYPO_DEFAULTS = {
       font: 'crimson',
       size: 18,
+      weight: 400,
       lh: 1.75,
       paraGap: 0.95,
       ls: 0,
@@ -3639,6 +3658,10 @@
     function applyReaderTypography(opts = {}) {
       if (opts.font && READER_FONT_STACKS[opts.font]) state.readerFont = opts.font;
       if (opts.size !== undefined) state.fontSizePx = Math.max(14, Math.min(24, Math.round(Number(opts.size) || 18)));
+      if (opts.weight !== undefined) {
+        const w = Math.round(Number(opts.weight));
+        if ([400, 500, 600, 700].includes(w)) state.readerWeight = w;
+      }
       if (opts.lh !== undefined) state.readerLineHeight = Math.max(1.4, Math.min(2.2, Number(opts.lh) || 1.75));
       if (opts.paraGap !== undefined) state.readerParaGap = Math.max(0.5, Math.min(1.8, Number(opts.paraGap) || 0.95));
       if (opts.ls !== undefined) {
@@ -3649,6 +3672,7 @@
 
       safeSetStorage(STORAGE_KEYS.READER_FONT, state.readerFont);
       safeSetStorage(STORAGE_KEYS.FONT_SIZE, String(state.fontSizePx));
+      safeSetStorage(STORAGE_KEYS.READER_WEIGHT, String(state.readerWeight));
       safeSetStorage(STORAGE_KEYS.READER_LH, String(state.readerLineHeight));
       safeSetStorage(STORAGE_KEYS.READER_PARA_GAP, String(state.readerParaGap));
       safeSetStorage(STORAGE_KEYS.READER_LS, String(state.readerLetterSpacing));
@@ -3657,6 +3681,7 @@
       const root = document.documentElement.style;
       root.setProperty('--reader-font', READER_FONT_STACKS[state.readerFont] || READER_FONT_STACKS.crimson);
       root.setProperty('--reader-size', state.fontSizePx + 'px');
+      root.setProperty('--reader-weight', String(state.readerWeight));
       root.setProperty('--reader-lh', state.readerLineHeight.toFixed(2));
       root.setProperty('--reader-para-gap', state.readerParaGap.toFixed(2) + 'em');
       root.setProperty('--reader-ls', state.readerLetterSpacing.toFixed(3) + 'em');
@@ -3694,6 +3719,14 @@
         btn.classList.toggle('border-amber-500', active);
         btn.classList.toggle('bg-amber-50', active);
         btn.classList.toggle('dark:bg-amber-950/40', active);
+      });
+
+      document.querySelectorAll('.reader-weight-opt').forEach((btn) => {
+        const active = Number(btn.dataset.readerWeight) === state.readerWeight;
+        btn.classList.toggle('bg-amber-500', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('text-zinc-700', !active);
+        btn.classList.toggle('dark:text-zinc-300', !active);
       });
 
       document.querySelectorAll('.reader-align-opt').forEach((btn) => {
@@ -3877,6 +3910,7 @@
       applyReaderTypography({
         font: safeGetStorage(STORAGE_KEYS.READER_FONT, READER_TYPO_DEFAULTS.font),
         size: parseInt(safeGetStorage(STORAGE_KEYS.FONT_SIZE, String(READER_TYPO_DEFAULTS.size)), 10) || READER_TYPO_DEFAULTS.size,
+        weight: parseInt(safeGetStorage(STORAGE_KEYS.READER_WEIGHT, String(READER_TYPO_DEFAULTS.weight)), 10) || READER_TYPO_DEFAULTS.weight,
         lh: parseFloat(safeGetStorage(STORAGE_KEYS.READER_LH, String(READER_TYPO_DEFAULTS.lh))) || READER_TYPO_DEFAULTS.lh,
         paraGap: parseFloat(safeGetStorage(STORAGE_KEYS.READER_PARA_GAP, String(READER_TYPO_DEFAULTS.paraGap))) || READER_TYPO_DEFAULTS.paraGap,
         ls: parseFloat(safeGetStorage(STORAGE_KEYS.READER_LS, String(READER_TYPO_DEFAULTS.ls))),
@@ -4074,6 +4108,9 @@
       });
       document.getElementById('readerLetterSpacingSlider').addEventListener('input', (e) => {
         applyReaderTypography({ ls: e.target.value });
+      });
+      document.querySelectorAll('.reader-weight-opt').forEach((btn) => {
+        btn.addEventListener('click', () => applyReaderTypography({ weight: btn.dataset.readerWeight }));
       });
       document.querySelectorAll('.reader-align-opt').forEach((btn) => {
         btn.addEventListener('click', () => applyReaderTypography({ align: btn.dataset.readerAlign }));
