@@ -215,7 +215,7 @@
         </div>
         <div class="flex items-baseline gap-1.5 min-w-0">
           <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">Newspaper</h1>
-          <span id="appVersionBadge" title="App version (Major.Minor — bump alongside sw.js CACHE_NAME)" class="text-[10px] font-medium text-zinc-400 dark:text-zinc-500 tracking-tight shrink-0 select-none">v1.10</span>
+          <span id="appVersionBadge" title="App version (Major.Minor — bump alongside sw.js CACHE_NAME)" class="text-[10px] font-medium text-zinc-400 dark:text-zinc-500 tracking-tight shrink-0 select-none">v1.11</span>
         </div>
       </div>
 
@@ -2649,6 +2649,8 @@
       const pending = getFilteredArticles('Pending');
 
       if (pending.length === 0) {
+        deck.classList.add('items-center', 'justify-center');
+        deck.classList.remove('items-start');
         deck.innerHTML = `
           <div class="w-full bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 p-8 text-center shadow-sm space-y-3">
             <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
@@ -2680,6 +2682,111 @@
       }
 
       const top = pending[0];
+      const topGroupKey = getSameDateGroupKey(top);
+      const topGroupMembers = topGroupKey
+        ? pending.filter(x => getSameDateGroupKey(x) === topGroupKey)
+        : [top];
+
+      // Multi-card vertical stack for same-date Pending similar articles
+      if (topGroupMembers.length > 1) {
+        deck.classList.remove('items-center', 'justify-center');
+        deck.classList.add('items-start');
+
+        const memberIds = new Set(topGroupMembers.map(m => m.article_id));
+        const hiddenSiblings = getLinkedArticles(top).filter(a => !memberIds.has(a.article_id));
+        const hiddenBtn = hiddenSiblings.length > 0
+          ? `<button type="button" id="btnDeckHiddenSimilar" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-indigo-100/90 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200 hover:bg-indigo-200/80 dark:hover:bg-indigo-900 transition shrink-0">+${hiddenSiblings.length} other</button>`
+          : '';
+
+        const cardsHtml = topGroupMembers.map(member => {
+          const mIsNar = isNarrativeCard(member);
+          const mNarPill = mIsNar
+            ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200 shrink-0"><i data-lucide="book-open" class="w-2.5 h-2.5"></i> Narrative</span>'
+            : '';
+
+          return `
+            <article data-id="${escapeHtml(member.article_id)}" class="w-full bg-white dark:bg-zinc-900 rounded-3xl border ${mIsNar ? 'border-violet-300 dark:border-violet-800 ring-1 ring-violet-200/70 dark:ring-violet-900/50' : 'border-zinc-200/90 dark:border-zinc-800'} shadow-md p-5 sm:p-6 flex flex-col gap-3">
+              <!-- Compact Single-Row Metadata -->
+              <div class="shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-zinc-500 dark:text-zinc-400 font-medium">
+                ${mNarPill}
+                <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${getCategoryStyle(member.category)}">${escapeHtml(member.category)}</span>
+                <span class="truncate">${escapeHtml(member.newspaper)} · ${escapeHtml(member.date)}</span>
+              </div>
+
+              <!-- Headline & Summary (same typography as front card) -->
+              <div class="space-y-3">
+                <h2 class="swipe-headline font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
+                  ${escapeHtml(member.headline)}
+                </h2>
+                <div class="swipe-summary text-zinc-600 dark:text-zinc-300">
+                  ${renderSummaryPoints(member.summary)}
+                </div>
+              </div>
+
+              <!-- Actions: Read / Save / Full Text -->
+              <div class="pt-2 border-t border-zinc-100 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-stack-action="read" data-id="${escapeHtml(member.article_id)}" class="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 active:scale-95 transition">Mark as Read</button>
+                  <button type="button" data-stack-action="save" data-id="${escapeHtml(member.article_id)}" class="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-200 dark:hover:bg-emerald-900/60 active:scale-95 transition">Save</button>
+                </div>
+                <button type="button" data-stack-action="full" data-id="${escapeHtml(member.article_id)}" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg ${mIsNar ? 'bg-violet-700 dark:bg-violet-500 text-white' : 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950'} text-[11px] font-semibold hover:opacity-90 active:scale-95 transition">
+                  <i data-lucide="${mIsNar ? 'book-open' : 'file-text'}" class="w-3.5 h-3.5"></i>
+                  <span>${mIsNar ? 'Narrative' : 'Full Text'}</span>
+                </button>
+              </div>
+
+              <!-- Feedback Controls -->
+              <div class="pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
+                ${renderFeedbackControls(member, { compact: true })}
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        deck.innerHTML = `
+          <div class="w-full rounded-3xl bg-indigo-50/70 dark:bg-indigo-950/25 border border-indigo-200/90 dark:border-indigo-900/70 p-2.5 sm:p-3 space-y-3 mb-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <i data-lucide="layers" class="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0"></i>
+                <span class="text-xs font-bold text-indigo-900 dark:text-indigo-200 truncate">Similar Coverage · ${topGroupMembers.length} papers</span>
+                <span class="text-[11px] text-indigo-700/80 dark:text-indigo-300/80 shrink-0">· ${escapeHtml(top.date)}</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${hiddenBtn}
+                <button type="button" id="btnDeckMarkAllSimilar" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-600 text-white hover:bg-sky-700 active:scale-95 transition shrink-0">Mark All Read</button>
+              </div>
+            </div>
+            <div class="space-y-3">
+              ${cardsHtml}
+            </div>
+          </div>
+        `;
+
+        lucide.createIcons();
+        bindFeedbackEvents(deck, renderInboxDeck);
+
+        document.getElementById('btnDeckMarkAllSimilar')?.addEventListener('click', () => {
+          markSameDateGroupRead(top.story_group_id, top.date);
+        });
+        document.getElementById('btnDeckHiddenSimilar')?.addEventListener('click', () => {
+          openSimilarDrawer(top.article_id);
+        });
+        deck.querySelectorAll('button[data-stack-action]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            const act = btn.dataset.stackAction;
+            if (act === 'full') openFullTextModal(id);
+            else if (act === 'save') updateStatus(id, 'Saved');
+            else if (act === 'read') updateStatus(id, 'Read');
+          });
+        });
+        return;
+      }
+
+      // Single swipeable card mode
+      deck.classList.add('items-center', 'justify-center');
+      deck.classList.remove('items-start');
+
       const next = pending[1] || null;
       const siblings = getSiblingArticles(top);
 
