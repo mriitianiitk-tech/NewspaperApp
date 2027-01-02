@@ -215,7 +215,7 @@
         </div>
         <div class="flex items-baseline gap-1.5 min-w-0">
           <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">Newspaper</h1>
-          <span id="appVersionBadge" title="App version (Major.Minor — bump alongside sw.js CACHE_NAME)" class="text-[10px] font-medium text-zinc-400 dark:text-zinc-500 tracking-tight shrink-0 select-none">v1.9</span>
+          <span id="appVersionBadge" title="App version (Major.Minor — bump alongside sw.js CACHE_NAME)" class="text-[10px] font-medium text-zinc-400 dark:text-zinc-500 tracking-tight shrink-0 select-none">v1.10</span>
         </div>
       </div>
 
@@ -961,19 +961,39 @@
         .replace(/'/g, '&#39;');
     }
 
+    function formatSummaryInline(str) {
+      return escapeHtml(str).replace(
+        /\*\*(.+?)\*\*/g,
+        '<strong class="font-semibold text-zinc-900 dark:text-zinc-100">$1</strong>'
+      );
+    }
+
     function parseSummaryPoints(raw) {
       const text = String(raw || '').trim();
       if (!text) return [];
 
-      // 1. Already line-separated or explicitly bulleted (•, -, *, or (1)/(2) style)
-      const lines = text
-        .split(/\r?\n+/)
-        .map(l => l.replace(/^\s*(?:[•▪▸\-–—*]|\d+[.)]|\(\d+\))\s*/, '').trim())
-        .filter(Boolean);
-      if (lines.length >= 2) return lines;
+      // 1. Line-separated or bulleted (supports indented sub-bullets via 2+ spaces, tab, or ◦/○/▫)
+      const rawLines = text.split(/\r?\n+/).filter(l => l.trim());
+      if (rawLines.length >= 2 || /^\s*[•◦○▫▪▸\-–—*]/.test(rawLines[0])) {
+        const tree = [];
+        for (const line of rawLines) {
+          const isSub = /^(?:[ \t]{2,}|\t)/.test(line) || /^\s*[◦○▫]\s*/.test(line);
+          const clean = line
+            .replace(/^\s*(?:[•◦○▫▪▸\-–—*]|\d+[.)]|\(\d+\))\s*/, '')
+            .trim();
+          if (!clean) continue;
 
-      // 2. Auto-split existing paragraph summaries cleanly (protecting decimals & abbreviations)
-      const single = lines[0] || text;
+          if (isSub && tree.length > 0) {
+            tree[tree.length - 1].subs.push(clean);
+          } else {
+            tree.push({ text: clean, subs: [] });
+          }
+        }
+        if (tree.length) return tree;
+      }
+
+      // 2. Fallback: auto-split legacy paragraph summaries (protecting decimals & abbreviations)
+      const single = rawLines[0] || text;
       const safe = single
         .replace(/\b(Rs|Dr|Mr|Mrs|Ms|St|Jn|Dy|Sr|No|Dt|Prof|Gen|Col|Capt|vs|approx|incl|est|govt|dept|pp|p)\./gi, '$1__DOT__')
         .replace(/\b([A-Z])\.(?=[A-Z]\.|\s+[A-Z])/g, '$1__DOT__')
@@ -984,19 +1004,25 @@
         .map(s => s.replace(/__DOT__/g, '.').trim())
         .filter(Boolean);
 
-      // Fallback if browser doesn't split or only 1 long sentence exists
       if (parts.length <= 1 && safe.includes('; ')) {
         parts = safe.split(/\s*;\s+/).map(s => s.replace(/__DOT__/g, '.').trim()).filter(Boolean);
       }
 
-      return parts.length ? parts : [single];
+      return (parts.length ? parts : [single]).map(p => ({ text: p, subs: [] }));
     }
 
     function renderSummaryPoints(raw, extraClass = '') {
       const pts = parseSummaryPoints(raw);
       if (!pts.length) return '';
-      return `<ul class="list-disc pl-4 space-y-1 ${extraClass}">${pts
-        .map(p => `<li>${escapeHtml(p)}</li>`)
+      return `<ul class="list-disc pl-4 space-y-1.5 ${extraClass}">${pts
+        .map(p => {
+          const subHtml = p.subs.length
+            ? `<ul class="list-[circle] pl-4 mt-0.5 space-y-0.5 text-[0.93em] text-zinc-500 dark:text-zinc-400">${p.subs
+                .map(s => `<li>${formatSummaryInline(s)}</li>`)
+                .join('')}</ul>`
+            : '';
+          return `<li>${formatSummaryInline(p.text)}${subHtml}</li>`;
+        })
         .join('')}</ul>`;
     }
 
@@ -1016,14 +1042,59 @@
       return state.articles.find(a => a.article_id === id) || null;
     }
 
+    function getSameDateGroupKey(article) {
+      if (!article) return '';
+      const gid = String(article.story_group_id || '').trim();
+      const dateStr = String(article.date || '').trim();
+      if (!gid || !dateStr) return '';
+      return dateStr + '||' + gid;
+    }
+
+    function isSameDateSimilar(a, b) {
+      const ka = getSameDateGroupKey(a);
+      if (!ka) return false;
+      return ka === getSameDateGroupKey(b);
+    }
+
     function getLinkedArticles(article) {
-      if (!article || !article.story_group_id) return [];
-      return state.articles.filter(a => a.story_group_id === article.story_group_id);
+      if (!getSameDateGroupKey(article)) return [];
+      return state.articles.filter(a => isSameDateSimilar(a, article));
     }
 
     function getSiblingArticles(article) {
-      if (!article || !article.story_group_id) return [];
-      return state.articles.filter(a => a.story_group_id === article.story_group_id && a.article_id !== article.article_id);
+      if (!getSameDateGroupKey(article)) return [];
+      return state.articles.filter(a => isSameDateSimilar(a, article) && a.article_id !== article.article_id);
+    }
+
+    function groupSimilarConsecutively(sortedItems) {
+      // Cluster cards sharing the same (date, story_group_id) consecutively
+      // at the position of the group's first (highest-ranked/latest) card.
+      const statusOrder = { Pending: 0, Saved: 1, Read: 2 };
+      const groupBuckets = new Map();
+      sortedItems.forEach(item => {
+        const key = getSameDateGroupKey(item);
+        if (!key) return;
+        if (!groupBuckets.has(key)) groupBuckets.set(key, []);
+        groupBuckets.get(key).push(item);
+      });
+
+      const placedGroups = new Set();
+      const result = [];
+      sortedItems.forEach(item => {
+        const key = getSameDateGroupKey(item);
+        if (!key) {
+          result.push(item);
+          return;
+        }
+        if (placedGroups.has(key)) return;
+        placedGroups.add(key);
+        const bucket = groupBuckets.get(key).slice();
+        if (bucket.length > 1) {
+          bucket.sort((a, b) => (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9));
+        }
+        bucket.forEach(x => result.push(x));
+      });
+      return result;
     }
 
     const SEARCH_ALIASES = [
@@ -1330,7 +1401,7 @@
       const useSmartSort = state.inboxSort === 'smart' && statusFilter === 'Pending' && !isSearching;
       const profile = useSmartSort ? buildPreferenceProfile() : null;
 
-      return filtered.slice().sort((a, b) => {
+      const sorted = filtered.slice().sort((a, b) => {
         const dCmp = String(b.date || '').localeCompare(String(a.date || ''));
         if (dCmp !== 0) return dCmp;
 
@@ -1345,6 +1416,8 @@
         if (narCmp !== 0) return narCmp;
         return String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
       });
+
+      return groupSimilarConsecutively(sorted);
     }
 
     function getUniqueCategories() {
@@ -2808,13 +2881,13 @@
         return;
       }
 
-      listView.innerHTML = searchBanner + readToolbar + feedToolbar + items.map(item => {
+      const renderListCardHtml = (item, insideGroup) => {
         const siblings = getSiblingArticles(item);
-        const simBtn = siblings.length > 0
+        const simBtn = (!insideGroup && siblings.length > 0)
           ? `<button type="button" data-action="similar" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 hover:bg-indigo-100 flex items-center gap-1"><i data-lucide="layers" class="w-3.5 h-3.5"></i> ${siblings.length} Similar</button>`
           : '';
 
-        const statusBadge = isSearching
+        const statusBadge = (isSearching || insideGroup)
           ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${
               item.status === 'Saved'
                 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200'
@@ -2824,7 +2897,7 @@
             }">${item.status === 'Pending' ? 'Inbox' : item.status}</span>`
           : '';
 
-        const effectiveStatus = isSearching ? item.status : state.activeTab;
+        const effectiveStatus = (isSearching || insideGroup) ? item.status : state.activeTab;
         const actionBtns = effectiveStatus === 'Saved'
           ? `<button type="button" data-action="pending" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200">Move to Inbox</button>
              <button type="button" data-action="discard" data-id="${escapeHtml(item.article_id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 hover:bg-sky-100">Mark as Read</button>`
@@ -2878,6 +2951,51 @@
             </div>
           </div>
         `;
+      };
+
+      // Build vertical blocks: standalone cards or stacked same-date similar groups
+      const blocks = [];
+      const seenGroupKeys = new Set();
+      items.forEach(item => {
+        const key = getSameDateGroupKey(item);
+        if (!key) {
+          blocks.push({ type: 'single', item });
+          return;
+        }
+        if (seenGroupKeys.has(key)) return;
+        const members = items.filter(x => getSameDateGroupKey(x) === key);
+        seenGroupKeys.add(key);
+        if (members.length > 1) {
+          blocks.push({ type: 'group', key, groupId: item.story_group_id, date: item.date, members });
+        } else {
+          blocks.push({ type: 'single', item });
+        }
+      });
+
+      listView.innerHTML = searchBanner + readToolbar + feedToolbar + blocks.map(block => {
+        if (block.type === 'single') {
+          return renderListCardHtml(block.item, false);
+        }
+        const unreadInGroup = block.members.filter(m => m.status !== 'Read').length;
+        const markAllBtn = unreadInGroup > 0
+          ? `<button type="button" data-group-mark-read="1" data-group-id="${escapeHtml(block.groupId)}" data-group-date="${escapeHtml(block.date)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-600 text-white hover:bg-sky-700 active:scale-95 transition shrink-0">Mark All Read</button>`
+          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200 shrink-0">All Read</span>';
+
+        return `
+          <div class="rounded-3xl bg-indigo-50/70 dark:bg-indigo-950/25 border border-indigo-200/90 dark:border-indigo-900/70 p-2.5 sm:p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <i data-lucide="layers" class="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0"></i>
+                <span class="text-xs font-bold text-indigo-900 dark:text-indigo-200 truncate">Similar Coverage · ${block.members.length} papers</span>
+                <span class="text-[11px] text-indigo-700/80 dark:text-indigo-300/80 shrink-0">· ${escapeHtml(block.date)}</span>
+              </div>
+              ${markAllBtn}
+            </div>
+            <div class="space-y-2.5">
+              ${block.members.map(m => renderListCardHtml(m, true)).join('')}
+            </div>
+          </div>
+        `;
       }).join('');
 
       lucide.createIcons();
@@ -2885,6 +3003,12 @@
       bindReadToolbar();
       bindFeedToolbar();
       bindFeedbackEvents(listView, renderListView);
+
+      listView.querySelectorAll('button[data-group-mark-read]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          markSameDateGroupRead(btn.dataset.groupId, btn.dataset.groupDate);
+        });
+      });
 
       listView.querySelectorAll('button[data-action]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -3340,15 +3464,19 @@
       state.similarCurrentId = null;
     }
 
-    function discardAllSimilar() {
-      const groupId = String(state.similarGroupId || '').trim();
-      if (!groupId || !state.similarCurrentId) return;
+    function markSameDateGroupRead(groupId, dateStr, opts = {}) {
+      const targetGid = String(groupId || '').trim();
+      const targetDate = String(dateStr || '').trim();
+      if (!targetGid || !targetDate) return;
+
       const targets = state.articles.filter(
-        a => String(a.story_group_id || '').trim() === groupId && a.status === 'Pending'
+        a => String(a.story_group_id || '').trim() === targetGid &&
+             String(a.date || '').trim() === targetDate &&
+             a.status !== 'Read'
       );
       if (targets.length === 0) {
-        showToast('All unread similar articles are already marked as read');
-        closeSimilarDrawer();
+        showToast('All similar articles are already marked as read');
+        if (opts.closeDrawer) closeSimilarDrawer();
         return;
       }
       const nowIso = new Date().toISOString();
@@ -3364,8 +3492,16 @@
 
       renderAll();
       persistStatusUpdates(updates);
-      closeSimilarDrawer();
+      if (opts.closeDrawer) closeSimilarDrawer();
       showToast('Marked as read: ' + updates.length + ' similar article' + (updates.length > 1 ? 's' : ''), true);
+    }
+
+    function discardAllSimilar() {
+      const groupId = String(state.similarGroupId || '').trim();
+      if (!groupId || !state.similarCurrentId) return;
+      const current = getArticleById(state.similarCurrentId);
+      if (!current) return;
+      markSameDateGroupRead(groupId, current.date, { closeDrawer: true });
     }
 
     // =========================================================================
